@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matte">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Hub">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>Personal Hub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="theme/matte.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <div id="banners"></div>
+  <main id="view" aria-live="polite"></main>
+  <footer class="credit">Design by Bhanuka</footer>
+</div>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-backdrop" id="sheetBackdrop"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div>
+</div>
+<div class="dlg-wrap" id="dlgWrap" hidden><div class="dlg" id="dlg" role="alertdialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<noscript><p style="padding:24px;color:#fff">Personal Hub needs JavaScript.</p></noscript>
+<script src="vendor/dexie.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
