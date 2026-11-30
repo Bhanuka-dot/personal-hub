@@ -100,7 +100,8 @@ function renderInstall(root) {
     '<section class="card"><p class="muted">' + (standalone ? 'You are running the installed app.' : 'You are in the browser. Install for full-screen, offline use.') + '</p>' +
     '<h2>iPhone (incl. iPhone 7)</h2><ol class="steps"><li>Open the link in <b>Safari</b> (not Chrome).</li><li>Tap <b>Share</b> → <b>Add to Home Screen</b> → Add.</li><li>Open it once while online. After that it works offline.</li><li>Add <b>one</b> icon only. Each icon has its own separate storage.</li></ol>' +
     '<h2>Mac</h2><ol class="steps"><li>Safari → File → <b>Add to Dock</b> (Safari 17+), or Chrome → Install.</li><li>Mac and iPhone do not sync. Move data with Backup → AirDrop → Restore.</li></ol>' +
-    '<h2>Updates</h2><p class="muted">When a new version is published, the app updates the next time it opens online and shows a Reload bar.</p></section>';
+    '<h2>Updates</h2><p class="muted">After a new version is published (allow about a minute), open the app online. A <b>New version ready · Reload</b> bar appears; tap Reload.</p><p class="muted">Installed version: <b id="appVer">checking…</b></p></section>';
+  if (window.caches) caches.keys().then(k => { const v = k.filter(x => x.indexOf('hub-') === 0).sort().pop(); const el = document.getElementById('appVer'); if (el) el.textContent = v || 'not cached yet'; }).catch(() => {});
 }
 
 function renderPrivacy(root) {

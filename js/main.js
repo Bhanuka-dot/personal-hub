@@ -67,7 +67,12 @@ async function boot() {
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      /* look for a new version on start and whenever the app comes back to the screen */
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      check();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    }).catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!had) return;
       const b = banner('b-upd', '<b>New version ready.</b> <button class="btn sm primary" type="button">Reload</button>');

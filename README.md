@@ -79,6 +79,8 @@ NODE_PATH=$(npm root -g) node tests/vault.cjs     # Phase 2: Vault (encryption, 
 NODE_PATH=$(npm root -g) node tests/modules.cjs   # Phase 3: Lists, Travel, Family, Notes, Goals
 NODE_PATH=$(npm root -g) node tests/wallet.cjs    # Wallet: balances, loans, CSV round trip, backup
 ```
+**Updating the phone after a merge:** wait about a minute for GitHub Pages, open the app online, and tap **Reload** on the "New version ready" bar. Settings › Install shows the installed version (e.g. `hub-v6`). The offline cache downloads every file fresh for each new version and never mixes in older copies.
+
 Before every release:
 1. Bump `VERSION` in `sw.js` and list any new file in `FILES`.
 2. Keep CSS free of `color-mix`, `:has()` and `backdrop-filter`. iPhone 7 runs Safari 15.
