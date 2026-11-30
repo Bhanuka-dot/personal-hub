@@ -13,6 +13,8 @@ Built the same way as garden-daybook: plain HTML/CSS/JS modules, no build step, 
 
 | 4 | Redesign: dashboard Home (Check list with BS watermark, Documents, Today, Coming up, Wallet), swipe-left Apps page with big tiles and backup, teal theme, **Wallet** (Finance Hub rebuilt offline: salary periods, Maldives / Sri Lanka / sent home, loans, savings, editable rates, CSV export/import) | **Done** |
 
+| 5 | Round 3: one plain **Check list** (old named lists merged in), **Documents** organiser (folders: CV, Certificates, Receipts, IDs & Visas, Other + your own; PIN-locked), Home = Check list + Today + Wallet, stronger contrast, faint silk/leaf background, embossed relief on the Check list tile, + inside each Tasks card | **Done** |
+
 Dropped on purpose: cargo tracking, roster/leave balance, assets and subscriptions, Finance Hub's online "Ask" tab.
 
 ## Publish (one time)
@@ -44,7 +46,7 @@ Mac and iPhone don't sync. To move data, save a backup → AirDrop it → Restor
 - Rates (USD→MVR, USD→LKR, MVR→LKR) are edited by hand in Wallet → settings; each entry keeps the rate it was saved with.
 - **Moving old data in:** restore a Wallet import file (private, never in this repo) or use Wallet → settings → Import CSV with a Finance Hub CSV. Importing the same CSV twice adds nothing.
 
-## Vault security
+## Documents (PIN-locked) security
 - **Keys:** one random AES-256 data key encrypts every document and photo. That key is stored wrapped twice: by your 6-digit PIN and by your recovery code. Both use PBKDF2-SHA256 at 150k–600k iterations, tuned per device.
 - **Wrong PIN:** fails decryption; no PIN hash is stored. After 5 wrong tries the app makes you wait (30 s, 1 min, then 5 min).
 - **Auto-lock:** after 10 minutes unused (also checked when you come back to the app). Switching apps for a moment keeps it open.
@@ -53,8 +55,12 @@ Mac and iPhone don't sync. To move data, save a backup → AirDrop it → Restor
 - **Recovery code:** shown in Vault settings (a reminder stays on the Vault screen until you view it). **Forgot PIN:** use the code to set a new one. With neither the PIN nor the code, the vault cannot be opened by anyone.
 - **Restore:** a backup's vault only opens with the PIN or recovery code it was made with. If this device already has a vault with documents, a backup from a *different* vault is skipped (not merged).
 
+## Notifications: how reminders work
+- **No pop-up notifications while the app is closed**, on any iPhone. iOS only allows that for web apps through an online push server, and this app is deliberately offline with no server (iPhone 7 / iOS 15 can't do it at all).
+- **In the app:** the bell gets a dot for overdue tasks and while the Call Home window is open; tap it to see them.
+- **Alerts that ring on time:** open a task → **Add to Calendar**, or Call Home → **Add windows to Calendar**. Apple Calendar then alerts you, even offline.
+
 ## Limits (iPhone web apps)
-- No notifications on iOS 15 and no background timers. Reminders appear when you open the app. For a real alert, use **Add to Calendar** (exports a `.ics` file with an alarm).
 - No Apple Health data.
 - Safari may clear website data if the phone runs very low on storage. The app asks for persistent storage, but backups are the real protection.
 

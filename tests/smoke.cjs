@@ -92,7 +92,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('[data-swap]').first().click(); await page.waitForTimeout(200);
   await page.goto(BASE + '#/home'); await page.waitForSelector('.dash');
   ok((await page.innerText('.note .pill-d')).indexOf('left today') >= 0, 'Home Today card shows tasks left');
-  ok(await page.locator('.cl, .docs, .note, .pill-o, .wallet').count() === 5, 'Home has exactly the 5 dashboard tiles');
+  ok(await page.locator('.cl, .note, .wallet').count() === 3 && await page.locator('.docs, .pill-o').count() === 0, 'Home has Check list, Today and Wallet only');
   await page.screenshot({ path: SHOTS + '/home-375.png' });
   await page.evaluate(() => { const g = document.getElementById('pager'); g.scrollLeft = g.clientWidth; }); await page.waitForTimeout(500);
   ok(await page.evaluate(() => location.hash) === '#/apps', 'swiping left opens the Apps page');

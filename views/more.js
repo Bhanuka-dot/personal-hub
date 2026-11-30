@@ -22,8 +22,8 @@ export async function renderMore(root, sub) {
   root.innerHTML = head('Settings') +
     '<section class="card"><h2>Modules</h2>' + link('#/tasks/today', 'tasks', 'Daily Command', 'Tasks, calls, waiting on, review') +
     link('#/wallet', 'wallet', 'Wallet', 'Salary, Maldives and Sri Lanka spending, loans') +
-    link('#/vault', 'lock', 'Vault', 'Documents, expiry, encrypted photos') +
-    link('#/lists', 'bag', 'Lists', 'Malé run, home-leave bring-back, online order, packing') +
+    link('#/vault', 'lock', 'Documents', 'CV, certificates, receipts, IDs · PIN locked') +
+    link('#/lists', 'tasks', 'Check list', 'One simple list: add a line, tick it') +
     link('#/travel', 'plane', 'Travel', 'Trips, flights and transfers, packing, prep tasks') +
     link('#/family', 'people', 'Family & Home', 'Birthdays, keep in touch, requests, gift ideas') +
     link('#/notes', 'note', 'Notes', 'Notes, ideas, lessons, decisions, snippets') +
@@ -108,7 +108,7 @@ function renderPrivacy(root) {
     '<section class="card"><h2>Where your data lives</h2><ul class="steps"><li>Only on this device, in the browser database (IndexedDB). No account, no server, no tracking.</li><li>The app code on GitHub contains no personal data.</li><li>Backups are plain files you control. Treat them as private.</li>' +
     '<li>Vault documents and photos are encrypted with AES-256 using a key protected by your 6-digit PIN. Inside a backup they stay encrypted, but someone with the file and a fast computer could try all million PINs, so keep backups private. Document type and expiry dates are not encrypted (needed for reminders).</li>' +
     '<li>A web app cannot use Face ID or the Secure Enclave. The PIN is the only lock.</li></ul>' +
-    '<h2>What iPhone web apps cannot do</h2><ul class="steps"><li>No notifications on iOS 15, no background timers. Reminders show when you open the app; use <b>Add to Calendar</b> for real alerts.</li><li>No Apple Health data (steps, sleep).</li><li>Safari can clear data if the phone runs very low on storage. Weekly backups protect you.</li></ul>' +
+    '<h2>What iPhone web apps cannot do</h2><ul class="steps"><li>No pop-up notifications while the app is closed, on any iPhone: that needs an online push server and this app is fully offline. The bell shows overdue items and the Call Home window when you open the app. For alerts that ring on time, use <b>Add to Calendar</b> on a task or in Call Home: Apple Calendar then alerts you, even offline.</li><li>No Apple Health data (steps, sleep).</li><li>Safari can clear data if the phone runs very low on storage. Weekly backups protect you.</li></ul>' +
     '<h2>Storage</h2><p class="muted" id="est">Checking…</p>' + (dbOk ? '' : '<p class="late">Storage is blocked in this browser mode. Nothing can be saved.</p>') + '</section>';
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { $('#est', root).textContent = 'Using ' + (e.usage / 1048576).toFixed(1) + ' MB' + (e.quota ? ' of about ' + Math.round(e.quota / 1048576) + ' MB available.' : '.'); }).catch(() => { $('#est', root).textContent = 'Not available in this browser.'; });
   else $('#est', root).textContent = 'Not available in this browser.';

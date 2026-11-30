@@ -6,12 +6,12 @@
 @font-face{font-family:"Poppins";font-weight:700;font-style:normal;font-display:swap;src:url(../vendor/fonts/poppins-latin-700-normal.woff2) format("woff2")}
 
 :root[data-theme="matte"]{
-  --m-bg:linear-gradient(195deg,#2B4951 0%,#173a42 30%,#122E35 60%,#0D1D21 100%);
-  --m-tile:linear-gradient(160deg,#20414a 0%,#15323a 100%);
-  --m-tile-solid:#16343b;
-  --m-raised:linear-gradient(160deg,#2d4f58 0%,#1b3b43 100%);
-  --m-border:1px solid rgba(173,174,181,.13);
-  --m-shadow:0 14px 28px rgba(4,12,14,.55),0 3px 6px rgba(4,12,14,.4),inset 0 1.5px 0 rgba(255,255,255,.09),inset 0 -1px 0 rgba(0,0,0,.3);
+  --m-bg:linear-gradient(195deg,#163840 0%,#122E35 28%,#0D1D21 62%,#0A171A 100%);
+  --m-tile:linear-gradient(160deg,#2f525b 0%,#22434b 100%);
+  --m-tile-solid:#24464e;
+  --m-raised:linear-gradient(160deg,#3a5e67 0%,#2a4b53 100%);
+  --m-border:1px solid rgba(173,174,181,.24);
+  --m-shadow:0 16px 30px rgba(3,10,12,.65),0 3px 6px rgba(3,10,12,.45),inset 0 1.5px 0 rgba(255,255,255,.13),inset 0 -1px 0 rgba(0,0,0,.3);
   --m-shadow-sm:0 4px 10px rgba(4,12,14,.5),inset 0 1px 0 rgba(255,255,255,.09);
   --m-r-tile:20px; --m-r-card:24px;
   --m-accent:#ADAEB5; --m-on-accent:#0D1D21;
@@ -19,21 +19,21 @@
   --m-orange:#F0A44B; --m-orange-2:#E07B2C;
   --m-amber:#e2c27c; --m-violet:#b79bf0;
   --m-text:#e9eef0; --m-head:#f3f6f7;
-  --m-text-2:#a3b4bb;   /* AA on tiles */
-  --m-eyebrow:#93a7af;
-  --m-icon-off:#7f95a0;
-  --m-ring:#4d6973;
-  --m-nav:linear-gradient(160deg,#21424b 0%,#132c33 100%);
+  --m-text-2:#b7c6cc;   /* AA on tiles */
+  --m-eyebrow:#ADAEB5;
+  --m-icon-off:#8fa3ad;
+  --m-ring:#687D8A;
+  --m-nav:linear-gradient(160deg,#2f525b 0%,#1a3a42 100%);
   --m-nav-shadow:0 16px 32px rgba(4,12,14,.7),inset 0 1.5px 0 rgba(255,255,255,.10);
   --m-nav-on:#0D1D21;
   --m-fab-shadow:0 12px 24px rgba(4,12,14,.6),inset 0 1.5px 0 rgba(255,255,255,.45);
   --m-font:"Poppins","Inter",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   --m-r-disc:50%;
-  --m-disc:radial-gradient(circle at 35% 30%,#33555e 0%,#1d3b43 70%);
+  --m-disc:radial-gradient(circle at 35% 30%,#3f636c 0%,#24464e 70%);
   --m-disc-shadow:0 10px 20px rgba(4,12,14,.55),0 2px 4px rgba(4,12,14,.4),inset 0 1.5px 0 rgba(255,255,255,.12),inset 0 -2px 3px rgba(0,0,0,.35);
-  --m-well:#0f262b;
+  --m-well:#0c2126;
   --m-well-shadow:inset 0 2px 4px rgba(0,0,0,.4);
-  --m-input:#10282d;
+  --m-input:#0c2126;
   --m-sheet-shadow:0 24px 60px rgba(4,12,14,.8),inset 0 1.5px 0 rgba(255,255,255,.08);
   --m-green:#9fd3b0; --m-red:#f0958e; --m-red-soft:rgba(240,149,142,.15);
 }

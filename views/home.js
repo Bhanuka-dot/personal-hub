@@ -11,45 +11,34 @@ import { bus } from '../js/bus.js';
 import { kindLabel, statusOf } from '../js/vault.js';
 import { nextTrip, countdown } from './travel.js';
 import { upcomingDates } from './family.js';
-import { openCount } from './lists.js';
+import { openCount, mainList } from './lists.js';
 import { walletSummary, money, rs } from '../js/wallet.js';
 import { quarterOf } from './notes.js';
 
+/* raised wave-and-leaf relief under the BS watermark (light top edge + dark bottom edge = emboss) */
+const RELIEF = '<path d="M-20 210 C 60 150, 140 250, 230 190 S 380 120, 440 170"/><path d="M-20 250 C 70 190, 160 290, 250 230 S 390 170, 440 215"/>' +
+  '<path d="M300 40 c 30 10 48 38 44 70 c -30 -6 -50 -34 -44 -70z"/><path d="M262 78 c 26 16 38 46 28 76 c -26 -14 -38 -46 -28 -76z"/><path d="M332 112 c 30 4 52 28 54 58 c -30 -2 -52 -28 -54 -58z"/>' +
+  '<path d="M270 160 C 300 120, 320 90, 330 40" fill="none"/>';
+const EMBOSS = '<svg class="emboss" viewBox="0 0 420 300" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">' +
+  '<g transform="translate(-1.5,-1.5)" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.10)" stroke-width="2">' + RELIEF + '</g>' +
+  '<g transform="translate(2,2)" fill="rgba(0,0,0,.28)" stroke="rgba(0,0,0,.30)" stroke-width="2">' + RELIEF + '</g>' +
+  '<g fill="rgba(43,73,81,.55)" stroke="rgba(104,125,138,.35)" stroke-width="1.5">' + RELIEF + '</g></svg>';
 const dots = n => '<div class="dots-nav" aria-hidden="true"><i class="' + (n === 0 ? 'on' : '') + '"></i><i class="' + (n === 1 ? 'on' : '') + '"></i></div>';
 const short = s => { const d = daysBetween(today(), s); return d === 0 ? 'today' : d === 1 ? 'tomorrow' : d < 7 ? dayLabel(s).split(' ')[0] : dayLabel(s); };
 
 async function dashboard(b) {
   /* check list: chosen list, else the shopping list with most open items */
-  const lists = (await all('lists')).filter(l => l.kind !== 'template');
-  const pick = lists.filter(l => l.kind === 'shop').concat(lists).sort((a, x) => openCount(x) - openCount(a))[0];
-  const items = pick ? (pick.items || []).filter(i => !i.done).sort((a, x) => x.pri - a.pri) : [];
-  let h = '<a class="cl" href="' + (pick ? '#/lists/' + pick.id : '#/lists') + '" aria-label="Check list"><span class="wm" aria-hidden="true">BS</span><h1>Check list</h1>' +
-    '<p class="sub">' + (pick ? esc(pick.name) + ' · ' + items.length + ' to get' : 'No lists yet') + '</p><ul>' +
-    (items.length ? items.slice(0, 7).map(i => '<li' + (i.pri ? ' class="imp"' : '') + '>' + esc(i.t) + (i.qty ? ' × ' + esc(i.qty) : '') + '</li>').join('') : '<li>All ticked off</li>') + '</ul></a>';
-
-  /* documents */
-  const docs = (await all('vault')).filter(r => !r.archived).sort((a, x) => (a.expiry || '9') < (x.expiry || '9') ? -1 : 1).slice(0, 3);
-  const docLine = r => { if (!r.expiry) return kindLabel(r.kind) + ' · saved'; const d = daysBetween(today(), r.expiry); return kindLabel(r.kind) + ' · ' + (d < 0 ? 'expired' : statusOf(r).key === 'valid' ? 'OK' : d + 'd'); };
-  const docsH = '<a class="docs" href="#/vault"><b>Documents</b>' + (docs.length ? docs.map(r => '<span>' + esc(docLine(r)) + '</span>').join('') : '<span>Add your passport</span>') + '</a>';
+  const pick = await mainList();
+  const items = (pick.items || []).filter(i => !i.done).sort((a, x) => x.pri - a.pri);
+  let h = '<a class="cl" href="#/lists" aria-label="Check list">' + EMBOSS + '<span class="wm" aria-hidden="true">BS</span><h1>Check list</h1>' +
+    '<p class="sub">' + (items.length ? items.length + ' to get' : 'Tap to add a line') + '</p><ul>' +
+    (items.length ? items.slice(0, 6).map(i => '<li' + (i.pri ? ' class="imp"' : '') + '>' + esc(i.t) + (i.qty ? ' × ' + esc(i.qty) : '') + '</li>').join('') : '<li>Nothing on the list</li>') + '</ul></a>';
 
   /* today note */
   const doneToday = b.done.filter(t => t.doneAt && new Date(t.doneAt).toDateString() === new Date().toDateString());
   const open = b.overdue.concat(b.today), lines = open.map(t => '<span class="ln">' + esc(t.title) + (t.time ? ' · ' + esc(timeLabel(t.time)) : '') + '</span>').concat(doneToday.map(t => '<span class="ln done">' + esc(t.title) + '</span>'));
   while (lines.length < 6) lines.push('<span class="ln"></span>');
   const note = '<a class="note" href="#/tasks/today"><b>Today</b><span class="lines">' + lines.slice(0, 6).join('') + '</span><span class="pill-d">' + (open.length ? open.length + ' left today' : 'All done today') + '</span></a>';
-
-  /* coming up: call-home window, next task, trip or date — whichever is first */
-  const ch = await getCallHome(), win = openWindow(ch), called = (await lastCalled()) === today();
-  let soon = null;
-  if (win && !called) soon = { label: ch.label + ' · until ' + timeLabel(win.to), href: '#', call: true };
-  else {
-    const c = [];
-    const t = b.upcoming[0]; if (t) c.push({ d: t.due, label: t.title + ' · ' + short(t.due), href: '#/tasks/upcoming' });
-    const tr = await nextTrip(); if (tr && tr.depart >= today()) c.push({ d: tr.depart, label: tr.title + ' · ' + countdown(tr), href: '#/travel/' + tr.id });
-    const dt = (await upcomingDates(60))[0]; if (dt) c.push({ d: dt.next, label: dt.label + ' · ' + short(dt.next), href: dt.href });
-    soon = c.sort((a, x) => a.d < x.d ? -1 : 1)[0] || null;
-  }
-  const soonH = '<a class="pill-o" href="' + (soon ? soon.href : '#/tasks/upcoming') + '"' + (soon && soon.call ? ' data-call' : '') + '><small>Coming up</small><b>' + esc(soon ? soon.label : 'Nothing scheduled') + '</b></a>';
 
   /* wallet */
   const w = await walletSummary();
@@ -58,12 +47,12 @@ async function dashboard(b) {
     ? (w.received ? wl(money(w.usdBal, 'USD'), 'USD left · ' + w.name) + wl(money(w.mvrBal, 'MVR'), 'MVR left') : wl(w.name.replace(' salary', ''), 'salary not in yet')) + wl(rs(w.remLkr), 'sent home') + (w.loans ? wl(w.loans + ' loan' + (w.loans === 1 ? '' : 's'), 'open') : '')
     : wl('Set up', 'add your salary')) + '</a>';
 
-  return '<div class="dash">' + h + '<div class="cols"><div class="colL">' + note + soonH + '</div><div class="colR">' + docsH + walletH + '</div></div></div>';
+  return '<div class="dash">' + h + '<div class="cols even">' + note + walletH + '</div></div>';
 }
 
 async function appsPage(b) {
   const lists = await all('lists'), vault = await all('vault'), notes = await all('notes'), goals = await all('goals');
-  const toGet = lists.filter(l => l.kind === 'shop').reduce((s, l) => s + openCount(l), 0);
+  const toGet = openCount(await mainList());
   const expiring = vault.filter(r => ['expiring', 'expired'].indexOf(statusOf(r).key) >= 0).length;
   const trip = await nextTrip(), dt = (await upcomingDates(30))[0], w = await walletSummary();
   const main = goals.filter(g => g.quarter === quarterOf(today()) && g.main)[0];
@@ -73,8 +62,8 @@ async function appsPage(b) {
     '<div class="apps">' +
     tile('#/tasks/today', 'tasks', 'Tasks', (b.overdue.length + b.today.length) + ' left today', true) +
     tile('#/wallet', 'wallet', 'Wallet', w.any ? w.name + (w.received ? ' · in' : ' · not in yet') : 'Add your salary') +
-    tile('#/vault', 'lock', 'Vault', vault.length ? (expiring ? expiring + ' need attention' : vault.length + ' documents') : 'Passport, permit, visa') +
-    tile('#/lists', 'bag', 'Lists', toGet + ' to get') +
+    tile('#/vault', 'lock', 'Documents', vault.length ? (expiring ? expiring + ' expiring' : vault.length + ' saved') : 'CV, certificates, receipts') +
+    tile('#/lists', 'tasks', 'Check list', toGet + ' to get') +
     tile('#/travel', 'plane', 'Travel', trip ? trip.title + ' ' + countdown(trip) : 'No trip planned') +
     tile('#/family', 'people', 'Family', dt ? dt.label.split(' ·')[0] + ' ' + (dt.in === 0 ? 'today' : 'in ' + dt.in + 'd') : 'Birthdays, keep in touch') +
     tile('#/notes', 'note', 'Notes', notes.length + ' notes') +
@@ -88,8 +77,9 @@ async function appsPage(b) {
 /* page: 0 = dashboard, 1 = apps */
 export async function renderHome(root, page) {
   const b = buckets(await all('tasks'));
+  const ch = await getCallHome(), win = openWindow(ch), callNow = !!win && (await lastCalled()) !== today();
   root.innerHTML = '<div class="pager" id="pager"><section class="pg" aria-label="Dashboard">' +
-    '<header class="top"><button class="disc" type="button" id="bell" aria-label="Alerts">' + icon('bell', 22) + (b.overdue.length ? '<i class="ping"></i>' : '') + '</button>' +
+    '<header class="top"><button class="disc" type="button" id="bell" aria-label="Alerts">' + icon('bell', 22) + (b.overdue.length || callNow ? '<i class="ping"></i>' : '') + '</button>' +
     '<div class="top-t"><b>' + esc(longDate()) + '</b>' + dots(0) + '</div><a class="disc" href="#/search" aria-label="Search">' + icon('search', 22) + '</a></header>' +
     await dashboard(b) + '</section><section class="pg" aria-label="Apps">' + await appsPage(b) + '</section></div>';
   const pager = $('#pager', root);
@@ -105,14 +95,15 @@ export async function renderHome(root, page) {
     }, 120);
   }, { passive: true });
   root.__pagerGo = go;
-  $('#bell', root).onclick = () => alertsSheet(b);
-  const call = root.querySelector('[data-call]');
-  if (call) call.onclick = e => { e.preventDefault(); openSheet('Call home', '<p class="muted">Your call window is open now.</p><button class="btn primary wide" type="button" id="cDone">I called</button>', sh => { $('#cDone', sh).onclick = async () => { await markCalled(); closeSheet(); toast('Logged'); bus.refresh(); }; }); };
+  $('#bell', root).onclick = () => alertsSheet(b, callNow ? ch.label + ' · window open until ' + timeLabel(win.to) : '');
   $('#hBackup', root).onclick = async () => { try { if (await saveFile(backupName(), await buildBackup())) { await markBackedUp(); toast('Backup saved'); bus.refresh(); } } catch (e) { toast('Backup failed. Try again.'); } };
 }
 
-function alertsSheet(b) {
+function alertsSheet(b, call) {
   const items = b.overdue.concat(b.today);
-  openSheet('Alerts', (items.length ? '<p class="muted">Overdue and due today.</p>' + items.map(taskRow).join('') : '<p class="empty">No alerts. Nothing overdue.</p>') +
-    '<p class="hint">iPhone web apps cannot send notifications. For a real alert, open a task and tap <b>Add to Calendar</b>.</p>', sh => bindTaskActions(sh));
+  openSheet('Alerts', (call ? '<div class="strip"><span class="sicon">' + icon('phone', 20) + '</span><div><b>' + esc(call) + '</b></div><button class="btn sm primary" type="button" id="cDone">Called</button></div>' : '') + (items.length ? '<p class="muted">Overdue and due today.</p>' + items.map(taskRow).join('') : '<p class="empty">No alerts. Nothing overdue.</p>') +
+    '<p class="hint">iPhone web apps cannot send notifications. For a real alert, open a task and tap <b>Add to Calendar</b>.</p>', sh => {
+    bindTaskActions(sh);
+    const c = sh.querySelector('#cDone'); if (c) c.onclick = async () => { await markCalled(); closeSheet(); toast('Logged'); bus.refresh(); };
+  });
 }

@@ -399,3 +399,21 @@ body{background:#0D1D21}
 .chip.tog svg{margin-right:2px}
 details.card summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
 .row3 .field{min-height:44px;padding:8px 10px;font-size:14px}
+.card h2 .add-in{margin-left:auto;width:36px;height:36px}
+
+
+/* ---------- Round 3: contrast, background art, dashboard row, folders ---------- */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 860%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cg fill=%22none%22 stroke=%22%23ADAEB5%22 stroke-linecap=%22round%22%3E%3Cpath stroke-width=%2260%22 stroke-opacity=%22.05%22 d=%22M-60 120 C 80 40, 160 260, 300 170 S 470 120, 480 220%22/%3E%3Cpath stroke-width=%2234%22 stroke-opacity=%22.045%22 d=%22M-60 560 C 60 470, 200 680, 330 560 S 470 520, 480 600%22/%3E%3Cpath stroke-width=%222%22 stroke-opacity=%22.10%22 d=%22M-40 150 C 90 70, 170 290, 310 200 S 460 150, 470 250%22/%3E%3Cpath stroke-width=%222%22 stroke-opacity=%22.08%22 d=%22M-40 590 C 70 500, 210 710, 340 590 S 460 560, 470 640%22/%3E%3Cpath stroke-width=%221.6%22 stroke-opacity=%22.12%22 d=%22M360 820 C 330 740, 300 690, 250 640%22/%3E%3C/g%3E%3Cg fill=%22%23ADAEB5%22 fill-opacity=%22.07%22%3E%3Cpath d=%22M330 760 c 22 -4 40 10 44 30 c -22 4 -40 -10 -44 -30z%22/%3E%3Cpath d=%22M300 720 c 22 -8 42 4 48 24 c -22 8 -42 -4 -48 -24z%22/%3E%3Cpath d=%22M280 680 c 20 -10 42 0 50 20 c -20 10 -42 0 -50 -20z%22/%3E%3Cpath d=%22M318 700 c -6 -22 6 -42 26 -48 c 6 22 -6 42 -26 48z%22/%3E%3Cpath d=%22M296 660 c -8 -20 2 -42 22 -50 c 8 20 -2 42 -22 50z%22/%3E%3C/g%3E%3C/svg%3E") center/cover no-repeat}
+.card h2{color:#ADAEB5}
+.card,.stat,.app-t{border-top-color:rgba(233,238,240,.28)}
+.cols.even{grid-template-columns:1fr 1fr;align-items:stretch}
+.cols.even > .note,.cols.even > .wallet{min-height:250px;height:100%}
+.cl{background:linear-gradient(165deg,#1c434c 0%,#0f262b 75%)}
+.cl .emboss{position:absolute;right:0;bottom:0;width:100%;height:100%;pointer-events:none}
+.cl .wm{z-index:1;top:auto;bottom:-60px;right:-34px;color:rgba(233,238,240,.07)}
+.cl h1,.cl .sub,.cl ul{position:relative;z-index:2}
+.cl ul{width:62%}
+.app-t.folder{min-height:120px}
+.app-t.add-f{border:1.5px dashed rgba(173,174,181,.35);background:transparent;box-shadow:none;text-align:left;color:var(--m-text)}
+.vrow,.trow,.fld,.pick{border-top-color:rgba(173,174,181,.14)}
+@media (max-height:700px){.cols.even > .note,.cols.even > .wallet{min-height:200px}}

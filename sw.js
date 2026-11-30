@@ -1,5 +1,5 @@
 /* Offline cache for Personal Hub. Bump VERSION on every release and list every file in FILES. */
-const VERSION = 'hub-v4';
+const VERSION = 'hub-v5';
 const FILES = [
   './',
   './index.html',

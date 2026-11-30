@@ -6,7 +6,7 @@ import { getSetting, setSetting } from '../js/db.js';
 import {
   KINDS, kindLabel, REMIND_CHOICES, isSetup, isUnlocked, vaultSupported, setupVault, unlock, waitSeconds, recoverWithCode,
   changePin, showRecovery, lock, docs, doc, saveDoc, setDocFlags, deleteDoc, undeleteDoc, addFile, filesOf, fileUrl, fileBlob,
-  removeFile, statusOf, lockAt, setHold
+  removeFile, statusOf, lockAt, setHold, getFolders, addFolder, folderOf, kindForFolder, ID_KINDS
 } from '../js/vault.js';
 import { prepareFile, pickRaw } from '../js/image.js';
 
@@ -45,10 +45,11 @@ function pinPad(root, o) {
 /* ---------- entry ---------- */
 export async function renderVault(root, sub) {
   clearInterval(tick);
-  if (!vaultSupported()) { root.innerHTML = '<header class="top"><div class="top-t left"><b class="title">Vault</b></div></header><section class="card"><p>Encryption needs the app to run from its https link (GitHub Pages) or localhost. Open it from the installed icon.</p></section>'; return; }
+  if (!vaultSupported()) { root.innerHTML = '<header class="top"><div class="top-t left"><b class="title">Documents</b></div></header><section class="card"><p>Encryption needs the app to run from its https link (GitHub Pages) or localhost. Open it from the installed icon.</p></section>'; return; }
   if (!(await isSetup())) return renderSetup(root);
   if (!isUnlocked()) return renderLocked(root);
   if (sub === 'settings') return renderSettings(root);
+  if (sub && sub.indexOf('f-') === 0) return renderFolder(root, decodeURIComponent(sub.slice(2)));
   if (sub) return renderDoc(root, sub);
   return renderList(root);
 }
@@ -60,11 +61,11 @@ function startTick(root) {
 }
 const head = (title, left, extra) => '<header class="top">' + (left || '') + '<div class="top-t' + (left ? '' : ' left') + '"><b class="title">' + esc(title) + '</b></div>' +
   (extra || '') + '<button class="disc" type="button" id="lockNow" aria-label="Lock vault">' + icon('lock', 20) + '<small id="lockIn" class="lock-in"></small></button></header>';
-function bindHead(root) { const b = $('#lockNow', root); if (b) b.onclick = () => { lock(); toast('Vault locked'); }; startTick(root); }
+function bindHead(root) { const b = $('#lockNow', root); if (b) b.onclick = () => { lock(); toast('Documents locked'); }; startTick(root); }
 
 /* ---------- setup ---------- */
 function renderSetup(root) {
-  root.innerHTML = '<header class="top"><div class="top-t left"><b class="title">Vault</b></div></header>' +
+  root.innerHTML = '<header class="top"><div class="top-t left"><b class="title">Documents</b></div></header>' +
     '<section class="card"><h2>' + icon('shield', 18) + 'Before you start</h2><ul class="steps">' +
     '<li>Documents and photos are encrypted on this device with a 6-digit PIN (AES-256).</li>' +
     '<li>A <b>recovery code</b> waits in Vault settings. Save it once: without the PIN or the code, nobody can open the vault, including you.</li>' +
@@ -74,7 +75,7 @@ function renderSetup(root) {
     root.innerHTML = '<section class="pin-wrap"><span class="sicon big">' + icon('lock', 28) + '</span><h1>Creating vault…</h1><p class="muted">Generating keys. This takes a second.</p></section>';
     await setupVault(pin);
     await setSetting('recoverySeen', false);
-    toast('Vault ready'); location.hash = '#/vault'; bus.refresh();
+    toast('Documents ready'); location.hash = '#/vault'; bus.refresh();
   }, 'Choose a 6-digit PIN', 'Avoid birthdays and 123456.');
 }
 function choosePin(root, done, title, sub) {
@@ -104,7 +105,7 @@ function showRecoveryScreen(root, code, isNew) {
 async function renderLocked(root) {
   const w = await waitSeconds();
   const pad = pinPad(root, {
-    title: 'Vault locked', sub: 'Enter your 6-digit PIN', extra: 'Forgot?', busyText: 'Unlocking…',
+    title: 'Documents locked', sub: 'Enter your 6-digit PIN', extra: 'Forgot?', busyText: 'Unlocking…',
     onPin: async pin => {
       const r = await unlock(pin);
       if (r === 'ok') { bus.refresh(); return null; }
@@ -129,7 +130,7 @@ function recoverySheet() {
       if (p1 !== p2) { m.textContent = 'PINs do not match.'; return; }
       m.textContent = 'Checking…';
       const r = await recoverWithCode($('#rcCode', sh).value, p1);
-      if (r === 'ok') { closeSheet(); toast('Vault open · new PIN set'); bus.refresh(); }
+      if (r === 'ok') { closeSheet(); toast('Documents open · new PIN set'); bus.refresh(); }
       else m.textContent = r === 'wait' ? 'Too many tries. Wait ' + (await waitSeconds()) + ' s.' : 'That code is not right.';
     };
   });
@@ -141,46 +142,59 @@ function docRow(d) {
   return '<a class="vrow" href="#/vault/' + d.id + '"><span class="sicon">' + icon(k.icon, 20) + '</span><span class="vt"><b>' + esc(x.title || k.label) + '</b><small>' + [x.title && x.title !== k.label ? k.label : '', x.number ? masked(x.number) : '', x.holder || ''].filter(Boolean).map(esc).join(' · ') + '</small></span>' +
     '<span class="st st-' + st.key + '">' + esc(d.expiry && st.key === 'valid' ? dayLabel(d.expiry) : st.label) + '</span></a>';
 }
+const FICON = { 'CV': 'person', 'Certificates': 'star', 'Receipts': 'receipt', 'IDs & Visas': 'card', 'Other': 'doc' };
 async function renderList(root) {
   const recSeen = await getSetting('recoverySeen', true);
-  const list = docs();
-  const groups = [['expired', 'Expired'], ['expiring', 'Expiring soon'], ['valid', 'Valid'], ['none', 'No expiry'], ['archived', 'Archived']];
-  let h = head('Vault', '', '<a class="disc" href="#/vault/settings" aria-label="Vault settings">' + icon('gear', 20) + '</a>');
-  if (!recSeen) h += '<a class="strip warn" href="#/vault/settings"><span class="sicon">' + icon('key', 20) + '</span><div><b>Save your recovery code</b><small>Opens the vault if you forget the PIN</small></div>' + icon('chev', 18) + '</a>';
-  h += '<button class="btn primary wide" type="button" id="vAdd">' + icon('plus', 18) + 'Add document</button>';
-  if (!list.length) h += '<section class="card"><p class="empty">No documents yet. Start with your passport, work permit and visa.</p></section>';
-  groups.forEach(([k, l]) => {
-    const g = list.filter(d => statusOf(d).key === k).sort((a, b) => (a.expiry || '9') < (b.expiry || '9') ? -1 : 1);
-    if (g.length) h += '<section class="card"><h2>' + esc(l) + '<span class="count">' + g.length + '</span></h2>' + g.map(docRow).join('') + '</section>';
-  });
+  const list = docs(), folders = await getFolders();
+  let h = head('Documents', '<a class="disc" href="#/apps" aria-label="Back">' + icon('back', 22) + '</a>', '<a class="disc" href="#/vault/settings" aria-label="Documents settings">' + icon('gear', 20) + '</a>');
+  if (!recSeen) h += '<a class="strip warn" href="#/vault/settings"><span class="sicon">' + icon('key', 20) + '</span><div><b>Save your recovery code</b><small>Opens Documents if you forget the PIN</small></div>' + icon('chev', 18) + '</a>';
+  h += '<div class="apps">' + folders.map(f => { const n = list.filter(d => folderOf(d) === f).length; return '<a class="app-t folder" href="#/vault/f-' + encodeURIComponent(f) + '"><span class="ai">' + icon(FICON[f] || 'doc', 24) + '</span><span><b>' + esc(f) + '</b><small>' + n + ' item' + (n === 1 ? '' : 's') + '</small></span></a>'; }).join('') +
+    '<button class="app-t folder add-f" type="button" id="fNew"><span class="ai">' + icon('plus', 24) + '</span><span><b>New folder</b><small>e.g. Payslips</small></span></button></div>';
+  const soon = list.filter(d => ['expired', 'expiring'].indexOf(statusOf(d).key) >= 0);
+  if (soon.length) h += '<section class="card"><h2>Expiring<span class="count">' + soon.length + '</span></h2>' + soon.map(docRow).join('') + '</section>';
+  const recent = list.slice().sort((a, b) => b.up - a.up).slice(0, 6);
+  h += '<section class="card"><h2>Recent</h2>' + (recent.length ? recent.map(docRow).join('') : '<p class="empty">Open a folder and add your CV, a certificate or a receipt.</p>') + '</section>';
   root.innerHTML = h;
   bindHead(root);
-  $('#vAdd', root).onclick = kindPicker;
+  $('#fNew', root).onclick = () => openSheet('New folder', '<form id="nfF"><input class="field" id="nfN" autofocus placeholder="Folder name"><button class="btn primary wide" type="submit">Create</button></form>', sh => {
+    $('#nfF', sh).onsubmit = async e => { e.preventDefault(); const n = $('#nfN', sh).value.trim().slice(0, 30); if (!n) return; await addFolder(n); closeSheet(); bus.refresh(); };
+  });
 }
-function kindPicker() {
-  openSheet('Add document', '<div class="kinds">' + Object.keys(KINDS).map(k => '<button type="button" class="kind" data-kind="' + k + '"><span class="sicon">' + icon(KINDS[k].icon, 22) + '</span>' + esc(KINDS[k].label) + '</button>').join('') + '</div>', sh => {
-    $$('[data-kind]', sh).forEach(b => b.onclick = () => { closeSheet(); docForm(null, b.dataset.kind); });
+async function renderFolder(root, f) {
+  const list = docs().filter(d => folderOf(d) === f).sort((a, b) => b.up - a.up);
+  root.innerHTML = head(f, '<a class="disc" href="#/vault" aria-label="Back">' + icon('back', 22) + '</a>') +
+    '<button class="btn primary wide" type="button" id="vAdd">' + icon('plus', 18) + 'Add to ' + esc(f) + '</button>' +
+    '<section class="card">' + (list.length ? list.map(docRow).join('') : '<p class="empty">Nothing here yet. Add a photo or PDF.</p>') + '</section>';
+  bindHead(root);
+  $('#vAdd', root).onclick = () => f === 'IDs & Visas' ? kindPicker(f) : docForm(null, kindForFolder(f), f);
+}
+function kindPicker(folder) {
+  openSheet('What is it?', '<div class="kinds">' + ID_KINDS.concat(['emergency']).map(k => '<button type="button" class="kind" data-kind="' + k + '"><span class="sicon">' + icon(KINDS[k].icon, 22) + '</span>' + esc(KINDS[k].label) + '</button>').join('') + '</div>', sh => {
+    $$('[data-kind]', sh).forEach(b => b.onclick = () => { closeSheet(); docForm(null, b.dataset.kind, folder); });
   });
 }
 
 /* ---------- form ---------- */
-function docForm(id, kind) {
+function docForm(id, kind, folder) {
   const cur = id ? doc(id) : null;
   kind = cur ? cur.kind : kind;
+  folder = cur ? folderOf(cur) : folder || 'Other';
+  const isId = ID_KINDS.indexOf(kind) >= 0;
   const k = KINDS[kind] || KINDS.other;
-  const x = cur ? cur.data : { title: k.label, fields: (k.fields || []).map(f => ({ k: f, v: '' })) };
+  const x = cur ? cur.data : { title: isId || kind === 'emergency' ? k.label : '', fields: (k.fields || []).map(f => ({ k: f, v: '' })) };
   const remind = cur ? (cur.remind || []) : k.remind.slice();
   const fieldRow = f => '<div class="kv-row"><input class="field" data-fk placeholder="Label" value="' + esc(f.k) + '"><input class="field" data-fv placeholder="Value" value="' + esc(f.v) + '"><button class="disc sm" type="button" data-rmf aria-label="Remove field">' + icon('x', 16) + '</button></div>';
   const hasExpiry = kind !== 'emergency';
   openSheet((id ? 'Edit ' : 'New ') + k.label.toLowerCase(), '<form id="dF" autocomplete="off">' +
-    '<label class="lbl" for="dTitle">Name on list</label><input class="field" id="dTitle" required value="' + esc(x.title || '') + '">' +
-    (kind === 'emergency' ? '' :
+    '<label class="lbl" for="dTitle">Name</label><input class="field" id="dTitle" required placeholder="' + (kind === 'cv' ? 'e.g. CV 2026' : kind === 'receipt' ? 'e.g. Laptop receipt' : kind === 'cert' ? 'e.g. First aid certificate' : '') + '" value="' + esc(x.title || '') + '">' +
+    (!isId ? (kind === 'emergency' ? '' : '<div class="grid2"><div><label class="lbl" for="dIssued">Date</label><input class="field" type="date" id="dIssued" value="' + esc(x.issued || '') + '"></div><div><label class="lbl" for="dExp">Expires (optional)</label><input class="field" type="date" id="dExp" value="' + esc(cur ? cur.expiry : '') + '"></div></div>') :
       '<label class="lbl" for="dHolder">Holder</label><input class="field" id="dHolder" value="' + esc(x.holder || '') + '">' +
       '<label class="lbl" for="dNum">Number</label><input class="field mono" id="dNum" autocapitalize="characters" value="' + esc(x.number || '') + '">' +
       '<label class="lbl" for="dIss">Issued by / country</label><input class="field" id="dIss" value="' + esc(x.issuer || '') + '">' +
       '<div class="grid2"><div><label class="lbl" for="dIssued">Issued</label><input class="field" type="date" id="dIssued" value="' + esc(x.issued || '') + '"></div>' +
       '<div><label class="lbl" for="dExp">Expires</label><input class="field" type="date" id="dExp" value="' + esc(cur ? cur.expiry : '') + '"></div></div>') +
     (hasExpiry ? '<div class="lbl">Remind me before expiry</div><div class="chips" id="dRem">' + REMIND_CHOICES.map(n => '<button type="button" class="chip tog" data-d="' + n + '" aria-pressed="' + (remind.indexOf(n) >= 0) + '">' + n + ' days</button>').join('') + '</div>' : '') +
+    (!isId && kind !== 'emergency' ? '<div class="lbl">Folder</div><p class="muted">' + esc(folder) + '</p>' : '') +
     '<div class="lbl">' + (kind === 'emergency' ? 'Details' : 'Extra fields') + '</div><div id="dFields">' + (x.fields || []).map(fieldRow).join('') + '</div>' +
     '<button class="btn sm wide" type="button" id="dAddF">' + icon('plus', 16) + 'Add field</button>' +
     '<label class="lbl" for="dNotes">Notes</label><textarea class="field" id="dNotes" rows="3">' + esc(x.notes || '') + '</textarea>' +
@@ -195,7 +209,8 @@ function docForm(id, kind) {
       const data = { title: val('#dTitle') || k.label, holder: val('#dHolder'), number: val('#dNum'), issuer: val('#dIss'), issued: val('#dIssued'), notes: val('#dNotes'),
         fields: $$('.kv-row', sh).map(r => ({ k: r.querySelector('[data-fk]').value.trim(), v: r.querySelector('[data-fv]').value.trim() })).filter(f => f.k || f.v) };
       const rem = $$('#dRem .tog', sh).filter(b => b.getAttribute('aria-pressed') === 'true').map(b => +b.dataset.d);
-      const saved = await saveDoc({ id, kind, expiry: val('#dExp'), remind: rem, renewing: cur ? cur.renewing : false, archived: cur ? cur.archived : false, data });
+      if (!isId && val('#dExp') && !rem.length) rem.push(30, 7);
+      const saved = await saveDoc({ id, kind, folder, expiry: val('#dExp'), remind: rem, renewing: cur ? cur.renewing : false, archived: cur ? cur.archived : false, data });
       closeSheet(); toast(id ? 'Saved' : 'Added · encrypted');
       if (id) bus.refresh(); else location.hash = '#/vault/' + saved.id;
     };
@@ -205,13 +220,13 @@ function docForm(id, kind) {
 /* ---------- document view ---------- */
 async function renderDoc(root, id) {
   const d = doc(id);
-  if (!d) { root.innerHTML = head('Vault', back('#/vault')) + '<section class="card"><p class="empty">That document no longer exists.</p></section>'; bindHead(root); return; }
+  if (!d) { root.innerHTML = head('Documents', back('#/vault')) + '<section class="card"><p class="empty">That document no longer exists.</p></section>'; bindHead(root); return; }
   const x = d.data || {}, k = KINDS[d.kind] || KINDS.other, st = statusOf(d);
   const files = await filesOf(id);
   const line = (label, v, secret) => v ? '<div class="fld"><span class="fl">' + esc(label) + '</span><span class="fv' + (secret ? ' mono' : '') + '"' + (secret ? ' data-secret="' + esc(v) + '"' : '') + '>' + esc(secret ? masked(v) : v) + '</span>' +
     (secret ? '<button class="disc sm" type="button" data-reveal aria-label="Show ' + esc(label) + '">' + icon('search', 16) + '</button>' : '') +
     '<button class="disc sm" type="button" data-copy="' + esc(v) + '" aria-label="Copy ' + esc(label) + '">' + icon('copy', 16) + '</button></div>' : '';
-  let h = head(k.label, back('#/vault'));
+  let h = head(k.label, back('#/vault/f-' + encodeURIComponent(folderOf(d))));
   h += '<section class="hero static"><p class="eyebrow">' + esc(k.label) + '</p><h1>' + esc(x.title || k.label) + '</h1><div class="chips"><span class="st st-' + st.key + '">' + esc(st.label) + '</span>' +
     (d.expiry ? '<span class="chip">' + icon('cal', 14) + 'Expires ' + esc(dayLabel(d.expiry)) + '</span>' : '') + '</div></section>';
   h += '<section class="card"><h2>Details</h2>' + line('Holder', x.holder) + line('Number', x.number, true) + line('Issued by', x.issuer) + line('Issued', x.issued ? dayLabel(x.issued) : '') + line('Expires', d.expiry ? dayLabel(d.expiry) : '') +
@@ -267,7 +282,7 @@ export const closeViewer = () => { const v = document.getElementById('viewer'); 
 
 /* ---------- settings ---------- */
 function renderSettings(root) {
-  root.innerHTML = head('Vault settings', back('#/vault')) +
+  root.innerHTML = head('Documents settings', back('#/vault')) +
     '<section class="card"><h2>Security</h2>' +
     '<button class="pick row" type="button" id="sPin"><span class="sicon">' + icon('key', 20) + '</span><span><b>Change PIN</b><small>Your documents stay as they are</small></span>' + icon('chev', 18) + '</button>' +
     '<button class="pick row" type="button" id="sRec"><span class="sicon">' + icon('shield', 20) + '</span><span><b>Show recovery code</b><small>Needs your PIN</small></span>' + icon('chev', 18) + '</button>' +
@@ -276,7 +291,7 @@ function renderSettings(root) {
     '<li>A 6-digit PIN has a million combinations. Someone with a copy of your backup file and a fast computer could try them all, so keep backup files private.</li>' +
     '<li>Expiry dates and document types are not encrypted, so reminders work while locked.</li></ul></section>';
   bindHead(root);
-  $('#sLock', root).onclick = () => { lock(); toast('Vault locked'); };
+  $('#sLock', root).onclick = () => { lock(); toast('Documents locked'); };
   $('#sPin', root).onclick = () => pinSheet('Change PIN', async (oldPin, newPin) => (await changePin(oldPin, newPin)) ? 'Your PIN is changed' : null);
   $('#sRec', root).onclick = () => {
     openSheet('Show recovery code', '<form id="srF"><label class="lbl" for="srP">Current PIN</label><input class="field" id="srP" type="password" inputmode="numeric" maxlength="6" autofocus><p class="pin-msg" id="srM" role="alert"></p><button class="btn primary wide" type="submit">Show</button></form>', sh => {

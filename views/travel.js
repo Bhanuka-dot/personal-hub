@@ -7,7 +7,7 @@ import { bus } from '../js/bus.js';
 import { upsertTaskFromSource } from '../js/tasks.js';
 import { registerSource } from '../js/search.js';
 import { taskRow, bindTaskActions } from './taskui.js';
-import { copyList, openCount, renderLists } from './lists.js';
+import { copyList, openCount, packingTemplate } from './lists.js';
 
 const LEG = { flight: 'Flight', boat: 'Boat', seaplane: 'Seaplane', car: 'Car / taxi', other: 'Other' };
 export const PREP = [
@@ -37,8 +37,9 @@ export async function renderTravel(root, sub) {
   root.innerHTML = '<header class="top"><a class="disc" href="#/apps" aria-label="Back">' + icon('back', 22) + '</a><div class="top-t"><b class="title">Travel</b></div><button class="disc" type="button" id="tNew" aria-label="New trip">' + icon('plus', 22) + '</button></header>' +
     '<section class="card"><h2>Coming up</h2>' + (cur.length ? cur.map(row).join('') : '<p class="empty">No trips planned. Tap + to add your next home leave.</p>') + '</section>' +
     (past.length ? '<section class="card"><h2>Past</h2>' + past.slice(0, 10).map(row).join('') + '</section>' : '') +
-    '<a class="pick row card-link" href="#/lists"><span class="sicon">' + icon('tasks', 20) + '</span><span><b>Packing templates</b><small>Edit the list each trip starts from</small></span>' + icon('chev', 18) + '</a>';
+    '<button class="pick row card-link" type="button" id="tTpl"><span class="sicon">' + icon('tasks', 20) + '</span><span><b>Packing template</b><small>Edit the list each trip starts from</small></span>' + icon('chev', 18) + '</button>';
   $('#tNew', root).onclick = () => tripForm();
+  $('#tTpl', root).onclick = async () => { const t = await packingTemplate(); location.hash = '#/lists/' + t.id; };
 }
 
 function tripForm(t) {
@@ -120,7 +121,7 @@ function legForm(t, legId) {
 
 async function packingFrom(t) {
   const tpls = (await all('lists')).filter(l => l.kind === 'template');
-  if (!tpls.length) { await renderLists(document.createElement('div')); return packingFrom(t); }   // seeds the default template
+  if (!tpls.length) { await packingTemplate(); return packingFrom(t); }   // seeds the default template
   const make = async tpl => { const n = await copyList(tpl, 'Packing · ' + t.title + (t.depart ? ' ' + dayLabel(t.depart) : ''), { tripId: t.id }); await patch('trips', t.id, { packingId: n.id }); closeSheet(); toast('Packing list ready'); bus.refresh(); };
   if (tpls.length === 1) return make(tpls[0]);
   openSheet('Start from', tpls.map(l => '<button class="pick row" type="button" data-tpl="' + l.id + '"><span class="sicon">' + icon('bag', 20) + '</span><span><b>' + esc(l.name) + '</b><small>' + (l.items || []).length + ' items</small></span></button>').join(''), sh => {

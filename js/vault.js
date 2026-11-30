@@ -16,10 +16,22 @@ export const KINDS = {
   insurance: { label: 'Insurance', icon: 'shield', remind: [90, 30, 7] },
   contract: { label: 'Contract', icon: 'doc', remind: [90, 30, 7] },
   travel: { label: 'Travel document', icon: 'plane', remind: [90, 30, 7] },
+  cv: { label: 'CV', icon: 'doc', remind: [] },
+  cert: { label: 'Certificate', icon: 'star', remind: [] },
+  receipt: { label: 'Receipt', icon: 'receipt', remind: [] },
   emergency: { label: 'Emergency info', icon: 'heart', remind: [], fields: ['Blood group', 'Allergies', 'Medication', 'Emergency contact 1', 'Emergency contact 2'] },
-  other: { label: 'Other', icon: 'doc', remind: [90, 30, 7] }
+  other: { label: 'Other', icon: 'doc', remind: [] }
 };
 export const kindLabel = k => (KINDS[k] || KINDS.other).label;
+
+/* Documents organiser: every record sits in a folder (plain text, so counts show while locked) */
+export const DEFAULT_FOLDERS = ['CV', 'Certificates', 'Receipts', 'IDs & Visas', 'Other'];
+export const ID_KINDS = ['passport', 'nid', 'licence', 'permit', 'visa', 'travel', 'insurance'];
+const FOLDER_KIND = { 'CV': 'cv', 'Certificates': 'cert', 'Receipts': 'receipt', 'IDs & Visas': 'passport', 'Other': 'other' };
+export const kindForFolder = f => FOLDER_KIND[f] || 'other';
+export const folderOf = r => r.folder || (ID_KINDS.indexOf(r.kind) >= 0 ? 'IDs & Visas' : r.kind === 'cv' ? 'CV' : r.kind === 'cert' ? 'Certificates' : r.kind === 'receipt' ? 'Receipts' : 'Other');
+export async function getFolders() { const extra = await getSetting('docFolders', []); return DEFAULT_FOLDERS.concat(extra.filter(f => DEFAULT_FOLDERS.indexOf(f) < 0)); }
+export async function addFolder(name) { const extra = await getSetting('docFolders', []); if (extra.indexOf(name) < 0 && DEFAULT_FOLDERS.indexOf(name) < 0) { extra.push(name); await setSetting('docFolders', extra); } }
 export const REMIND_CHOICES = [120, 90, 60, 30, 14, 7];
 
 /* ---------- lock state ---------- */
@@ -117,7 +129,7 @@ export const doc = id => S.cache[id] || null;
 export async function saveDoc(d) {
   if (!S.dek) throw new Error('locked');
   const enc = await encJson(S.dek, d.data);
-  const rec = { kind: d.kind, expiry: d.expiry || '', remind: d.remind || [], renewing: !!d.renewing, archived: !!d.archived, enc };
+  const rec = { kind: d.kind, folder: d.folder || '', expiry: d.expiry || '', remind: d.remind || [], renewing: !!d.renewing, archived: !!d.archived, enc };
   if (d.id) rec.id = d.id;
   const cur = d.id ? await db.vault.get(d.id) : null;
   const saved = await put('vault', Object.assign({}, cur || {}, rec));
@@ -183,7 +195,7 @@ export async function expiryAlerts() {
     .sort((a, b) => a.expiry < b.expiry ? -1 : 1)
     .map(r => ({ id: r.id, kind: r.kind, expiry: r.expiry, days: daysBetween(today(), r.expiry), renewing: r.renewing, text: kindLabel(r.kind) + (daysBetween(today(), r.expiry) < 0 ? ' expired' : ' expires in ' + daysBetween(today(), r.expiry) + 'd') }));
 }
-const taskName = k => 'Renew ' + (k === 'nid' ? 'National ID' : kindLabel(k).toLowerCase());
+const taskName = k => ID_KINDS.indexOf(k) < 0 ? 'Renew a document' : 'Renew ' + (k === 'nid' ? 'National ID' : kindLabel(k).toLowerCase());
 export async function syncVaultTasks() {
   const t = today(), live = {};
   for (const r of await all('vault')) {
@@ -200,9 +212,9 @@ export async function syncVaultTasks() {
 
 /* ---------- search: only while unlocked, over the decrypted cache ---------- */
 registerSource({
-  label: 'Vault', icon: 'lock',
+  label: 'Documents', icon: 'lock',
   locked: () => !S.dek,
-  lockedTitle: 'Vault locked', lockedSub: 'Unlock to search documents', lockedHref: '#/vault',
+  lockedTitle: 'Documents locked', lockedSub: 'Unlock to search documents', lockedHref: '#/vault',
   query: words => docs().filter(d => {
     const x = d.data || {};
     const q = fold([kindLabel(d.kind), x.title, x.holder, x.number, x.issuer, x.notes].concat((x.fields || []).map(f => f.k + ' ' + f.v)).join(' '));
