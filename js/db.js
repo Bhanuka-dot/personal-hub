@@ -4,6 +4,8 @@
    - Never edit an old db.version(): add a new version with the new tables or an .upgrade() step.
    - Deletes are soft (del:1) so a restore from another device cannot bring a deleted record back. */
 import { uid } from './util.js';
+/* lower-case, accents removed: "Malé" matches "male" */
+export const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const Dexie = window.Dexie;
 export const db = new Dexie('personal-hub');
@@ -19,7 +21,17 @@ db.version(2).stores({
   vaultFiles: 'id, up, docId'
 });
 
-export const TABLES = ['tasks', 'checkins', 'settings', 'vault', 'vaultFiles'];
+/* v3: Lists (shopping + packing), Travel, Family & Home, Notes & Goals */
+db.version(3).stores({
+  lists: 'id, up, kind',
+  trips: 'id, up, depart',
+  people: 'id, up',
+  dates: 'id, up, personId',
+  notes: 'id, up, type',
+  goals: 'id, up, quarter'
+});
+
+export const TABLES = ['tasks', 'checkins', 'settings', 'vault', 'vaultFiles', 'lists', 'trips', 'people', 'dates', 'notes', 'goals'];
 
 /* search text per table, kept in the _q field */
 const Q = {
@@ -27,7 +39,13 @@ const Q = {
   checkins: r => [r.id, r.note].join(' '),
   settings: () => '',
   vault: () => '',            // never index vault text in plain
-  vaultFiles: () => ''
+  vaultFiles: () => '',
+  lists: r => [r.name].concat((r.items || []).map(i => i.t)).join(' '),
+  trips: r => [r.title, r.dest, r.notes].concat((r.legs || []).map(l => [l.kind, l.from, l.to, l.ref, l.note].join(' '))).join(' '),
+  people: r => [r.name, r.rel, r.phone, r.notes].concat((r.gifts || []).map(g => g.t)).join(' '),
+  dates: r => [r.label, r.kind].join(' '),
+  notes: r => [r.type, r.title, r.body, (r.tags || []).join(' '), r.reason, r.alts, r.outcome].join(' '),
+  goals: r => [r.title, r.why].join(' ')
 };
 
 let onError = () => {};
@@ -45,7 +63,7 @@ function stamp(table, r) {
   if (!x.id) x.id = uid();
   if (!x.cr) x.cr = now;
   x.up = now;
-  x._q = (Q[table] ? Q[table](x) : '').toLowerCase();
+  x._q = fold(Q[table] ? Q[table](x) : '');
   return x;
 }
 

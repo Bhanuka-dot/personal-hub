@@ -262,3 +262,19 @@ a.hero{text-decoration:none;color:var(--m-text)}
   .pad{grid-template-columns:repeat(3,62px);gap:10px 28px}
   .pad button{width:62px;height:62px;font-size:24px}
 }
+
+/* ---------- Phase 3: Lists, Travel, Family, Notes ---------- */
+button.st{border:0;cursor:pointer}
+.mods{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none}
+.mods::-webkit-scrollbar{display:none}
+.mods a{flex:none;padding:0 16px}
+.card-link{border-radius:var(--m-r-tile);background:var(--m-tile);border:var(--m-border);box-shadow:var(--m-shadow-sm);padding:10px 14px}
+.note-title{margin:0 0 10px;font-size:22px;font-weight:600;color:var(--m-head);overflow-wrap:anywhere}
+.card .note-title ~ h2{margin-top:14px}
+.goal-t{margin:4px 0;font-size:19px;font-weight:600;color:var(--m-head)}
+.prog{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
+.prog .bar{flex:1;margin:0}
+.prog b{font-size:15px;min-width:40px;text-align:right}
+.prog .disc{font-size:20px;font-weight:600}
+a.vt{text-decoration:none;color:inherit}
+.check small{margin-left:4px}

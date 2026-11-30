@@ -9,7 +9,11 @@ import { renderSearch } from '../views/search.js';
 import { renderMore } from '../views/more.js';
 import { captureSheet, editSheet } from '../views/taskui.js';
 import { renderVault, closeViewer } from '../views/vault.js';
-import { lock, touch, onLockChange, syncVaultTasks, onHold } from './vault.js';
+import { renderLists } from '../views/lists.js';
+import { renderTravel } from '../views/travel.js';
+import { renderFamily, syncDateTasks } from '../views/family.js';
+import { renderNotes, renderGoals } from '../views/notes.js';
+import { touch, onLockChange, syncVaultTasks, checkIdle } from './vault.js';
 
 const NAV = [['home', 'Home', 'home'], ['tasks', 'Tasks', 'tasks'], ['capture', 'Capture', 'plus'], ['search', 'Search', 'search'], ['more', 'More', 'grid']];
 
@@ -26,9 +30,10 @@ async function route() {
   const page = parts[0] || 'home', sub = parts[1] || '';
   const view = $('#view');
   if (page === 'task' && sub) { history.replaceState(null, '', '#/tasks/today'); drawNav('tasks'); await renderTasks(view, 'today'); editSheet(sub); return; }
-  drawNav(page === 'vault' ? 'more' : page);
+  const MODS = { vault: renderVault, lists: renderLists, travel: renderTravel, family: renderFamily, notes: renderNotes, goals: renderGoals };
+  drawNav(MODS[page] ? 'more' : page);
   view.onclick = null;
-  if (page === 'vault') await renderVault(view, sub); else if (page === 'tasks') await renderTasks(view, sub);
+  if (MODS[page]) await MODS[page](view, sub); else if (page === 'tasks') await renderTasks(view, sub);
   else if (page === 'search') await renderSearch(view);
   else if (page === 'more') await renderMore(view, sub);
   else await renderHome(view);
@@ -51,12 +56,11 @@ async function boot() {
   window.addEventListener('online', onlineBadge); window.addEventListener('offline', onlineBadge); onlineBadge();
   $('#sheetBackdrop').onclick = closeSheet;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
-  /* vault auto-lock: 2 min idle, or as soon as the app leaves the screen */
+  /* vault auto-lock: 10 min unused (also checked when the app comes back from the background) */
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, touch, true));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!onHold()) lock(); } else syncVaultTasks().then(() => { if (!sheetOpen()) refresh(false); }).catch(() => {}); });
-  window.addEventListener('pagehide', () => { if (!onHold()) lock(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkIdle(); Promise.all([syncVaultTasks(), syncDateTasks()]).then(() => { if (!sheetOpen()) refresh(false); }).catch(() => {}); } });
   onLockChange(open => { if (!open) { closeViewer(); if (sheetOpen()) closeSheet(); if ((location.hash || '').indexOf('#/vault') === 0) refresh(true); } });
-  if (ok) await syncVaultTasks().catch(e => console.error(e));
+  if (ok) await Promise.all([syncVaultTasks(), syncDateTasks()]).catch(e => console.error(e));
   await refresh(true);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

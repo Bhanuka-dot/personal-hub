@@ -1,7 +1,7 @@
 /* Vault model and lock state. The data key lives in memory only while unlocked.
    Plain (needed for alerts while locked): kind, expiry, remind, renewing, archived.
    Encrypted (enc): title, holder, number, issuer, country, issued, notes, fields[]. */
-import { db, put, patch, all, get, getSetting, setSetting } from './db.js';
+import { db, put, patch, all, get, getSetting, setSetting, fold } from './db.js';
 import { createVault, unlockPin, rewrapPin, readRecovery, encJson, decJson, encBytes, decBytes, cryptoOk } from './crypto.js';
 import { upsertTaskFromSource } from './tasks.js';
 import { today, addDays, daysBetween } from './util.js';
@@ -23,7 +23,7 @@ export const kindLabel = k => (KINDS[k] || KINDS.other).label;
 export const REMIND_CHOICES = [120, 90, 60, 30, 14, 7];
 
 /* ---------- lock state ---------- */
-const S = { dek: null, meta: null, cache: {}, urls: [], timer: null, idleMs: 120000 };
+const S = { dek: null, meta: null, cache: {}, urls: [], timer: null, idleMs: 600000 };   // 10 min unused
 const listeners = [];
 export const onLockChange = fn => listeners.push(fn);
 const emit = () => listeners.forEach(fn => { try { fn(isUnlocked()); } catch (e) {} });
@@ -45,6 +45,8 @@ export function touch() {
   S.timer = setTimeout(lock, S.idleMs);
   S.lastTouch = Date.now();
 }
+/* timers pause while the iPhone app is in the background: check on return */
+export function checkIdle() { if (S.dek && Date.now() >= lockAt()) lock(); }
 export const lockAt = () => S.dek ? (S.lastTouch || Date.now()) + S.idleMs : 0;
 
 export function lock() {
@@ -203,7 +205,7 @@ registerSource({
   lockedTitle: 'Vault locked', lockedSub: 'Unlock to search documents', lockedHref: '#/vault',
   query: words => docs().filter(d => {
     const x = d.data || {};
-    const q = [kindLabel(d.kind), x.title, x.holder, x.number, x.issuer, x.notes].concat((x.fields || []).map(f => f.k + ' ' + f.v)).join(' ').toLowerCase();
+    const q = fold([kindLabel(d.kind), x.title, x.holder, x.number, x.issuer, x.notes].concat((x.fields || []).map(f => f.k + ' ' + f.v)).join(' '));
     return words.every(w => q.indexOf(w) >= 0);
   }).map(d => ({ title: d.data.title || kindLabel(d.kind), sub: kindLabel(d.kind) + ' · ' + statusOf(d).label, href: '#/vault/' + d.id, id: d.id }))
 });

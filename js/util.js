@@ -80,6 +80,13 @@ const P = {
   camera: '<path d="M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   archive: '<rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5V19.5h14V8.5M10 12h4"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
-  key: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2"/>'
+  key: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2"/>',
+  bag: '<path d="M5 8h14l-1.2 12.5H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  people: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.1A4.6 4.6 0 0 1 21 18.6"/>',
+  cake: '<path d="M4 20.5h16M5 20.5v-7h14v7"/><path d="M5 16.5c2 1.3 3.5 1.3 5 0s3-1.3 5 0 3 1.3 4 0"/><path d="M12 13.5V10M12 7.5a1.2 1.2 0 0 0 0-2.4C11 6 11 7.5 12 7.5z"/>',
+  note: '<path d="M5.5 3.5h13v17h-13z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  bulb: '<path d="M9 17.5h6M10 20.5h4"/><path d="M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2v1h-5v-1c0-.8-.4-1.5-1-2z"/>',
+  gift: '<rect x="4" y="9" width="16" height="11.5" rx="1.5"/><path d="M3 9h18M12 9v11.5"/><path d="M12 9c-2-4.5-6-3.5-5-1s5 1 5 1zM12 9c2-4.5 6-3.5 5-1s-5 1-5 1z"/>'
 };
 export const icon = (n, s) => '<svg viewBox="0 0 24 24" width="' + (s || 22) + '" height="' + (s || 22) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>';

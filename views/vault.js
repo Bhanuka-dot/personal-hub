@@ -2,6 +2,7 @@
 import { esc, icon, dayLabel, today, $, $$ } from '../js/util.js';
 import { openSheet, closeSheet, toast, confirmBox, saveFile, copyText } from '../js/ui.js';
 import { bus } from '../js/bus.js';
+import { getSetting, setSetting } from '../js/db.js';
 import {
   KINDS, kindLabel, REMIND_CHOICES, isSetup, isUnlocked, vaultSupported, setupVault, unlock, waitSeconds, recoverWithCode,
   changePin, showRecovery, lock, docs, doc, saveDoc, setDocFlags, deleteDoc, undeleteDoc, addFile, filesOf, fileUrl, fileBlob,
@@ -66,13 +67,14 @@ function renderSetup(root) {
   root.innerHTML = '<header class="top"><div class="top-t left"><b class="title">Vault</b></div></header>' +
     '<section class="card"><h2>' + icon('shield', 18) + 'Before you start</h2><ul class="steps">' +
     '<li>Documents and photos are encrypted on this device with a 6-digit PIN (AES-256).</li>' +
-    '<li>You get a <b>recovery code</b>. If you forget the PIN and lose the code, the vault cannot be opened by anyone, including you.</li>' +
+    '<li>A <b>recovery code</b> waits in Vault settings. Save it once: without the PIN or the code, nobody can open the vault, including you.</li>' +
     '<li>Expiry dates and document types stay readable so reminders work while locked. Names and numbers never do.</li></ul>' +
     '<button class="btn primary wide" type="button" id="vStart">' + icon('key', 18) + 'Set a PIN</button></section>';
   $('#vStart', root).onclick = () => choosePin(root, async pin => {
     root.innerHTML = '<section class="pin-wrap"><span class="sicon big">' + icon('lock', 28) + '</span><h1>Creating vault…</h1><p class="muted">Generating keys. This takes a second.</p></section>';
-    const code = await setupVault(pin);
-    showRecoveryScreen(root, code, true);
+    await setupVault(pin);
+    await setSetting('recoverySeen', false);
+    toast('Vault ready'); location.hash = '#/vault'; bus.refresh();
   }, 'Choose a 6-digit PIN', 'Avoid birthdays and 123456.');
 }
 function choosePin(root, done, title, sub) {
@@ -139,10 +141,12 @@ function docRow(d) {
   return '<a class="vrow" href="#/vault/' + d.id + '"><span class="sicon">' + icon(k.icon, 20) + '</span><span class="vt"><b>' + esc(x.title || k.label) + '</b><small>' + [x.title && x.title !== k.label ? k.label : '', x.number ? masked(x.number) : '', x.holder || ''].filter(Boolean).map(esc).join(' · ') + '</small></span>' +
     '<span class="st st-' + st.key + '">' + esc(d.expiry && st.key === 'valid' ? dayLabel(d.expiry) : st.label) + '</span></a>';
 }
-function renderList(root) {
+async function renderList(root) {
+  const recSeen = await getSetting('recoverySeen', true);
   const list = docs();
   const groups = [['expired', 'Expired'], ['expiring', 'Expiring soon'], ['valid', 'Valid'], ['none', 'No expiry'], ['archived', 'Archived']];
   let h = head('Vault', '', '<a class="disc" href="#/vault/settings" aria-label="Vault settings">' + icon('gear', 20) + '</a>');
+  if (!recSeen) h += '<a class="strip warn" href="#/vault/settings"><span class="sicon">' + icon('key', 20) + '</span><div><b>Save your recovery code</b><small>Opens the vault if you forget the PIN</small></div>' + icon('chev', 18) + '</a>';
   h += '<button class="btn primary wide" type="button" id="vAdd">' + icon('plus', 18) + 'Add document</button>';
   if (!list.length) h += '<section class="card"><p class="empty">No documents yet. Start with your passport, work permit and visa.</p></section>';
   groups.forEach(([k, l]) => {
@@ -267,7 +271,7 @@ function renderSettings(root) {
     '<section class="card"><h2>Security</h2>' +
     '<button class="pick row" type="button" id="sPin"><span class="sicon">' + icon('key', 20) + '</span><span><b>Change PIN</b><small>Your documents stay as they are</small></span>' + icon('chev', 18) + '</button>' +
     '<button class="pick row" type="button" id="sRec"><span class="sicon">' + icon('shield', 20) + '</span><span><b>Show recovery code</b><small>Needs your PIN</small></span>' + icon('chev', 18) + '</button>' +
-    '<button class="pick row" type="button" id="sLock"><span class="sicon">' + icon('lock', 20) + '</span><span><b>Lock now</b><small>Auto-lock: 2 min idle, and when you leave the app</small></span>' + icon('chev', 18) + '</button></section>' +
+    '<button class="pick row" type="button" id="sLock"><span class="sicon">' + icon('lock', 20) + '</span><span><b>Lock now</b><small>Auto-lock: after 10 min unused</small></span>' + icon('chev', 18) + '</button></section>' +
     '<section class="card"><h2>What this protects</h2><ul class="steps"><li>Someone picking up your unlocked phone cannot read the vault without the PIN.</li>' +
     '<li>A 6-digit PIN has a million combinations. Someone with a copy of your backup file and a fast computer could try them all, so keep backup files private.</li>' +
     '<li>Expiry dates and document types are not encrypted, so reminders work while locked.</li></ul></section>';
@@ -276,7 +280,7 @@ function renderSettings(root) {
   $('#sPin', root).onclick = () => pinSheet('Change PIN', async (oldPin, newPin) => (await changePin(oldPin, newPin)) ? 'Your PIN is changed' : null);
   $('#sRec', root).onclick = () => {
     openSheet('Show recovery code', '<form id="srF"><label class="lbl" for="srP">Current PIN</label><input class="field" id="srP" type="password" inputmode="numeric" maxlength="6" autofocus><p class="pin-msg" id="srM" role="alert"></p><button class="btn primary wide" type="submit">Show</button></form>', sh => {
-      $('#srF', sh).onsubmit = async e => { e.preventDefault(); $('#srM', sh).textContent = 'Checking…'; const c = await showRecovery($('#srP', sh).value); if (!c) { $('#srM', sh).textContent = 'Wrong PIN'; return; } closeSheet(); showRecoveryScreen(root, c, false); };
+      $('#srF', sh).onsubmit = async e => { e.preventDefault(); $('#srM', sh).textContent = 'Checking…'; const c = await showRecovery($('#srP', sh).value); if (!c) { $('#srM', sh).textContent = 'Wrong PIN'; return; } closeSheet(); await setSetting('recoverySeen', true); showRecoveryScreen(root, c, false); };
     });
   };
 }

@@ -1,5 +1,5 @@
 /* Offline cache for Personal Hub. Bump VERSION on every release and list every file in FILES. */
-const VERSION = 'hub-v2';
+const VERSION = 'hub-v3';
 const FILES = [
   './',
   './index.html',
@@ -33,7 +33,11 @@ const FILES = [
   './views/taskui.js',
   './views/search.js',
   './views/more.js',
-  './views/vault.js'
+  './views/vault.js',
+  './views/lists.js',
+  './views/travel.js',
+  './views/family.js',
+  './views/notes.js'
 ];
 
 self.addEventListener('install', e => {

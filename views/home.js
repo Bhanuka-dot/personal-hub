@@ -9,6 +9,8 @@ import { getSetting } from '../js/db.js';
 import { toast, openSheet, closeSheet } from '../js/ui.js';
 import { bus } from '../js/bus.js';
 import { expiryAlerts, KINDS } from '../js/vault.js';
+import { nextTrip, countdown } from './travel.js';
+import { upcomingDates, dueContacts, markContacted } from './family.js';
 
 function docHero(a) {
   return '<a class="hero" href="#/vault/' + a.id + '"><p class="eyebrow">Document · ' + (a.days < 0 ? 'expired' : 'expires soon') + '</p><h1>' + esc(a.text) + '</h1>' +
@@ -92,8 +94,13 @@ export async function renderHome(root) {
 
   const alerts = await expiryAlerts();
   h += hero(b, pris, alerts) + stats(b);
-  h += '<nav class="mods" aria-label="Modules"><a href="#/vault">' + icon('lock', 18) + 'Vault</a><a href="#/tasks/today">' + icon('tasks', 18) + 'Tasks</a><a href="#/more">' + icon('grid', 18) + 'All</a></nav>';
+  h += '<nav class="mods" aria-label="Modules">' + [['vault', 'lock', 'Vault'], ['lists', 'bag', 'Lists'], ['travel', 'plane', 'Travel'], ['family', 'people', 'Family'], ['notes', 'note', 'Notes']].map(m => '<a href="#/' + m[0] + '">' + icon(m[1], 18) + m[2] + '</a>').join('') + '</nav>';
+  const trip = await nextTrip();
+  if (trip) h += '<a class="strip" href="#/travel/' + trip.id + '"><span class="sicon">' + icon('plane', 20) + '</span><div><b>' + esc(trip.title) + ' · ' + esc(countdown(trip)) + '</b><small>' + esc([trip.dest, dayLabel(trip.depart)].filter(Boolean).join(' · ')) + '</small></div>' + icon('chev', 18) + '</a>';
   h += docCard(alerts) + priCard(pris);
+  const dates = await upcomingDates(14), contacts = await dueContacts();
+  if (dates.length) h += '<section class="card"><h2>Important dates · 14 days<a class="more" href="#/family">Family</a></h2>' + dates.map(e => '<a class="vrow" href="' + e.href + '"><span class="sicon">' + icon(e.kind === 'birthday' ? 'cake' : e.kind === 'anniversary' ? 'heart' : 'cal', 20) + '</span><span class="vt"><b>' + esc(e.label) + '</b><small>' + esc(dayLabel(e.next)) + (e.age ? ' · turns ' + e.age : '') + '</small></span><span class="st' + (e.in <= 3 ? ' st-expiring' : '') + '">' + (e.in === 0 ? 'Today' : e.in + 'd') + '</span></a>').join('') + '</section>';
+  if (contacts.length) h += '<section class="card"><h2>Keep in touch</h2>' + contacts.slice(0, 3).map(p => '<div class="vrow"><span class="sicon">' + icon('phone', 20) + '</span><span class="vt"><b>' + esc(p.name) + '</b><small>' + (p.last ? 'Last ' + esc(dayLabel(p.last)) : 'Not logged yet') + '</small></span><button class="btn sm primary" type="button" data-touch="' + p.id + '">Done</button></div>').join('') + '</section>';
   if (hour >= 17 && !reviewed && (b.overdue.length + b.today.length)) h += '<button class="strip" type="button" id="review"><span class="sicon">' + icon('moon', 20) + '</span><div><b>End-of-day review</b><small>' + (b.overdue.length + b.today.length) + ' open for today</small></div>' + icon('chev', 18) + '</button>';
   h += listCard('Coming up · 7 days', '#/tasks/upcoming', b.week, 'Nothing in the next 7 days.', 5);
   if (b.calls.length) h += listCard('Calls', '#/tasks/calls', b.calls, '', 4);
@@ -104,6 +111,7 @@ export async function renderHome(root) {
   bindTaskActions(root);
   $('#homeCap', root).onsubmit = async e => { e.preventDefault(); const i = $('#homeCapIn', root); const v = i.value; if (!v.trim()) return; i.value = ''; const t = await saveCapture(v); if (!t) toast('Type something to capture'); };
   $$('[data-pickpri]', root).forEach(x => x.onclick = pickPrioritySheet);
+  $$('[data-touch]', root).forEach(x => x.onclick = async () => { await markContacted(x.dataset.touch); toast('Logged'); bus.refresh(); });
   const rv = $('#review', root); if (rv) rv.onclick = reviewSheet;
   const cb = $('#called', root); if (cb) cb.onclick = async () => { await markCalled(); bus.refresh(); toast('Logged. Next window later.'); };
   const heroEl = $('.hero[data-open]', root); if (heroEl) heroEl.addEventListener('keydown', e => { if (e.key === 'Enter') editSheet(heroEl.dataset.open); });

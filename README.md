@@ -9,10 +9,9 @@ Built the same way as garden-daybook: plain HTML/CSS/JS modules, no build step, 
 |---|---|---|
 | 1 | Shell, Home, Quick Capture, Daily Command (tasks, calls, waiting, priorities, recurring, snooze, review), Call Home, search, backup/restore, offline | **Done** |
 | 2 | Vault: 6-digit PIN, AES-256 encryption, documents and photos, expiry → renewal tasks, auto-lock, recovery code | **Done** |
-| 3 | Restock, Cargo, Travel (packing templates, countdown) + Finance Hub CSV queue | Next |
-| 4 | Family & Home, maintenance tracker | |
-| 5 | Growth & Notes (incl. decisions, snippets), Assets + Subscriptions | |
-| 6 | Cross-module polish, encrypted full backup, deploy | |
+| 3 | Lists (Malé run, home-leave bring-back, online order, packing templates), Travel (trips, flights/transfers, packing, prep tasks, countdown), Family & Home (birthdays, anniversaries, keep in touch, requests, gift ideas, important dates), Notes (notes, ideas, lessons, decisions, snippets) and quarter goals | **Done** |
+
+Dropped on purpose: cargo tracking, money/expenses (Finance Hub stays separate), roster/leave balance, assets and subscriptions.
 
 ## Publish (one time)
 GitHub repo → **Settings → Pages** → *Deploy from a branch* → branch, folder `/ (root)` → Save.
@@ -41,10 +40,10 @@ Mac and iPhone don't sync. To move data, save a backup → AirDrop it → Restor
 ## Vault security
 - **Keys:** one random AES-256 data key encrypts every document and photo. That key is stored wrapped twice: by your 6-digit PIN and by your recovery code. Both use PBKDF2-SHA256 at 150k–600k iterations, tuned per device.
 - **Wrong PIN:** fails decryption; no PIN hash is stored. After 5 wrong tries the app makes you wait (30 s, 1 min, then 5 min).
-- **Auto-lock:** after 2 minutes idle, and as soon as you leave the app. It stays open only while the photo picker is showing.
+- **Auto-lock:** after 10 minutes unused (also checked when you come back to the app). Switching apps for a moment keeps it open.
 - **Not encrypted:** document type, expiry date and reminder days, so Home alerts and "Renew passport" tasks work while locked. Tasks and alerts never contain names or numbers.
 - **What it doesn't protect against:** someone with a copy of your backup file and a fast computer can try all one million 6-digit PINs. Keep backup files private. A web app cannot use Face ID or the Secure Enclave.
-- **Forgot PIN:** use the recovery code to set a new one. With neither the PIN nor the code, the vault cannot be opened by anyone.
+- **Recovery code:** shown in Vault settings (a reminder stays on the Vault screen until you view it). **Forgot PIN:** use the code to set a new one. With neither the PIN nor the code, the vault cannot be opened by anyone.
 - **Restore:** a backup's vault only opens with the PIN or recovery code it was made with. If this device already has a vault with documents, a backup from a *different* vault is skipped (not merged).
 
 ## Limits (iPhone web apps)
@@ -64,6 +63,7 @@ Mac and iPhone don't sync. To move data, save a backup → AirDrop it → Restor
 python3 -m http.server 8765
 NODE_PATH=$(npm root -g) node tests/smoke.cjs     # Phase 1: Playwright offline test, screenshots in tests/shots/
 NODE_PATH=$(npm root -g) node tests/vault.cjs     # Phase 2: Vault (encryption, locks, recovery, restore)
+NODE_PATH=$(npm root -g) node tests/modules.cjs   # Phase 3: Lists, Travel, Family, Notes, Goals
 ```
 Before every release:
 1. Bump `VERSION` in `sw.js` and list any new file in `FILES`.

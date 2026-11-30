@@ -26,11 +26,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   /* 1. setup */
   await page.click('#vStart');
   await typePin('258047'); await page.waitForSelector('h1:has-text("Repeat")'); await typePin('258047');
+  await page.waitForSelector('#vAdd', { timeout: 20000 });
+  ok(await page.locator('.strip:has-text("Save your recovery code")').count() === 1, 'setup opens the vault straight away, recovery code reminder shown');
+  await page.goto(BASE + '#/vault/settings'); await page.click('#sRec'); await page.fill('#srP', '258047'); await page.click('#srF button[type=submit]');
   await page.waitForSelector('#recCode', { timeout: 20000 });
   const code = (await page.innerText('#recCode')).trim();
-  ok(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(code), 'recovery code shown (' + code.length + ' chars)');
-  ok(await page.isDisabled('#recDone'), 'cannot continue before confirming the code is saved');
-  await page.check('#recOk'); await page.click('#recDone'); await page.waitForSelector('#vAdd');
+  ok(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(code), 'recovery code available in settings (' + code.length + ' chars)');
+  await page.goto(BASE + '#/vault'); await page.waitForSelector('#vAdd');
+  ok(await page.locator('.strip:has-text("Save your recovery code")').count() === 0, 'reminder gone once the code was shown');
   ok(true, 'vault created and open');
 
   /* 2. add passport (60 days) */
@@ -79,7 +82,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   /* 6. locks */
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
-  ok(await V('return m.isUnlocked()') === false, 'leaving the app locks the vault');
+  ok(await V('return m.isUnlocked()') === true, 'switching apps briefly keeps the vault open');
+  ok(await V('return m.idleMs()') === 600000, 'auto-lock set to 10 minutes');
+  await V('m.lock()');
   await page.goto(BASE + '#/search'); await page.fill('#q', 'passport'); await page.waitForTimeout(300);
   ok((await page.innerText('#res')).indexOf('Vault locked') >= 0 && (await page.innerText('#res')).indexOf('Test Passport') < 0, 'search hides documents while locked');
   await page.goto(BASE + '#/vault'); await page.waitForSelector('.pad');

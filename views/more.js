@@ -22,7 +22,11 @@ export async function renderMore(root, sub) {
   root.innerHTML = head('More') +
     '<section class="card"><h2>Modules</h2>' + link('#/tasks/today', 'tasks', 'Daily Command', 'Tasks, calls, waiting on, review') +
     link('#/vault', 'lock', 'Vault', 'Documents, expiry, encrypted photos') +
-    '<p class="muted small">Next phases add: Logistics & Travel · Family & Home · Growth & Notes · Assets & Subscriptions.</p></section>' +
+    link('#/lists', 'bag', 'Lists', 'Malé run, home-leave bring-back, online order, packing') +
+    link('#/travel', 'plane', 'Travel', 'Trips, flights and transfers, packing, prep tasks') +
+    link('#/family', 'people', 'Family & Home', 'Birthdays, keep in touch, requests, gift ideas') +
+    link('#/notes', 'note', 'Notes', 'Notes, ideas, lessons, decisions, snippets') +
+    link('#/goals', 'target', 'Quarter goals', '1 main + 2 supporting, next actions') + '</section>' +
     '<section class="card"><h2>Setup</h2>' +
     link('#/more/callhome', 'phone', 'Call Home', ch.on ? nextWindowLabel(ch) || 'On' : 'Off') +
     link('#/more/categories', 'grid', 'Task categories', 'Edit the list') +
