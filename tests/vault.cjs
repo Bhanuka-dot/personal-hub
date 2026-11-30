@@ -26,19 +26,19 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   /* 1. setup */
   await page.click('#vStart');
   await typePin('258047'); await page.waitForSelector('h1:has-text("Repeat")'); await typePin('258047');
-  await page.waitForSelector('#vAdd', { timeout: 20000 });
+  await page.waitForSelector('.folder', { timeout: 20000 });
   ok(await page.locator('.strip:has-text("Save your recovery code")').count() === 1, 'setup opens the vault straight away, recovery code reminder shown');
   await page.goto(BASE + '#/vault/settings'); await page.click('#sRec'); await page.fill('#srP', '258047'); await page.click('#srF button[type=submit]');
   await page.waitForSelector('#recCode', { timeout: 20000 });
   const code = (await page.innerText('#recCode')).trim();
   ok(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(code), 'recovery code available in settings (' + code.length + ' chars)');
-  await page.goto(BASE + '#/vault'); await page.waitForSelector('#vAdd');
+  await page.goto(BASE + '#/vault'); await page.waitForSelector('.folder');
   ok(await page.locator('.strip:has-text("Save your recovery code")').count() === 0, 'reminder gone once the code was shown');
   ok(true, 'vault created and open');
 
   /* 2. add passport (60 days) */
   const exp60 = await V('return u.addDays(u.today(), 60)');
-  await page.click('#vAdd'); await page.click('[data-kind="passport"]');
+  await page.click('.folder:has-text("IDs & Visas")'); await page.waitForSelector('#vAdd'); await page.click('#vAdd'); await page.click('[data-kind="passport"]');
   await page.fill('#dTitle', 'Test Passport'); await page.fill('#dNum', 'N1234567'); await page.fill('#dHolder', 'Test Person'); await page.fill('#dExp', exp60);
   await page.click('#dF button[type=submit]');
   await page.waitForSelector('.fld:has-text("Number")');
@@ -71,13 +71,20 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await V(renewCount) === 1, 'new expiry date starts a new renewal task');
 
   /* 5. Home documents card */
-  await page.goto(BASE + '#/vault'); await page.waitForSelector('#vAdd');
+  await page.goto(BASE + '#/vault/f-' + encodeURIComponent('IDs & Visas')); await page.waitForSelector('#vAdd');
   await page.click('#vAdd'); await page.click('[data-kind="visa"]');
   await page.fill('#dExp', await V('return u.addDays(u.today(), 20)')); await page.click('#dF button[type=submit]'); await page.waitForSelector('.fld');
   await page.goto(BASE + '#/vault'); await page.waitForSelector('.vrow'); await page.screenshot({ path: SHOTS + '/vault-list-375.png', fullPage: true });
-  await page.goto(BASE + '#/home'); await page.waitForSelector('.hero');
-  ok((await page.locator('.card:has(h2:has-text("Documents")) .vrow').allInnerTexts()).join(' ').indexOf('Visa expires in 20d') >= 0, 'Home shows "Visa expires in 20d"');
-  ok((await page.innerText('#view')).indexOf('Test Passport') < 0, 'Home never shows document names');
+  await page.goto(BASE + '#/home'); await page.waitForSelector('.dash');
+  await page.goto(BASE + '#/apps'); await page.waitForSelector('.app-t');
+  ok((await page.innerText('.app-t:has-text("Documents")')).indexOf('2 expiring') >= 0, 'Apps tile shows 2 expiring documents');
+  /* a CV in its own folder */
+  await page.goto(BASE + '#/vault/f-CV'); await page.waitForSelector('#vAdd'); await page.click('#vAdd');
+  await page.fill('#dTitle', 'Test CV 2026'); await page.click('#dF button[type=submit]'); await page.waitForSelector('#dPhoto');
+  await page.goto(BASE + '#/vault'); await page.waitForSelector('.folder');
+  ok((await page.innerText('.folder:has-text("CV")')).indexOf('1 item') >= 0, 'CV folder counts the new CV');
+  ok(await V('return (await d.all("tasks")).filter(t => t.title.indexOf("Renew") === 0 && t.status === "open").length') === 2, 'no renewal task for a CV without expiry');
+  await page.goto(BASE + '#/home'); await page.waitForSelector('.dash'); ok((await page.innerText('#view')).indexOf('Test Passport') < 0, 'Home never shows document names');
   await page.screenshot({ path: SHOTS + '/home-vault-375.png', fullPage: true });
 
   /* 6. locks */
@@ -86,12 +93,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await V('return m.idleMs()') === 600000, 'auto-lock set to 10 minutes');
   await V('m.lock()');
   await page.goto(BASE + '#/search'); await page.fill('#q', 'passport'); await page.waitForTimeout(300);
-  ok((await page.innerText('#res')).indexOf('Vault locked') >= 0 && (await page.innerText('#res')).indexOf('Test Passport') < 0, 'search hides documents while locked');
+  ok((await page.innerText('#res')).indexOf('Documents locked') >= 0 && (await page.innerText('#res')).indexOf('Test Passport') < 0, 'search hides documents while locked');
   await page.goto(BASE + '#/vault'); await page.waitForSelector('.pad');
   await page.screenshot({ path: SHOTS + '/vault-pin-375.png' });
   await typePin('111111'); await page.waitForSelector('.pin-msg:has-text("Wrong PIN")', { timeout: 15000 });
   ok(true, 'wrong PIN rejected');
-  await typePin('258047'); await page.waitForSelector('#vAdd', { timeout: 15000 });
+  await typePin('258047'); await page.waitForSelector('.folder', { timeout: 15000 });
   ok(true, 'right PIN unlocks');
   await page.goto(BASE + '#/search'); await page.fill('#q', 'passport'); await page.waitForTimeout(300);
   ok((await page.innerText('#res')).indexOf('Test Passport') >= 0, 'search finds the document when unlocked');
@@ -121,7 +128,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await V('m.lock(); for (const t of d.TABLES) await d.db[t].clear(); m.resetMetaCache();');
   page.once('filechooser', fc => fc.setFiles(file));
   await page.click('#bLoad'); await page.waitForSelector('#dlgWrap:not([hidden])'); await page.click('#dlg [data-y]'); await page.waitForTimeout(500);
-  const rs = await V('const r = await m.unlock("147036"); const fid = (await d.all("vaultFiles"))[0].id; const b = await m.fileBlob(fid); return r + ":" + m.docs().length + ":" + (b && b.blob.size > 1000)');
+  const rs = await V('const r = await m.unlock("147036"); const fid = (await d.all("vaultFiles"))[0].id; const b = await m.fileBlob(fid); return r + ":" + m.docs().filter(x => x.kind !== "cv").length + ":" + (b && b.blob.size > 1000)');
   ok(rs === 'ok:2:true', 'restored vault unlocks with same PIN, photo decrypts (' + rs + ')');
 
   /* 10. different vault on restore is skipped, not merged */

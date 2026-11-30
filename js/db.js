@@ -31,7 +31,10 @@ db.version(3).stores({
   goals: 'id, up, quarter'
 });
 
-export const TABLES = ['tasks', 'checkins', 'settings', 'vault', 'vaultFiles', 'lists', 'trips', 'people', 'dates', 'notes', 'goals'];
+/* v4: Wallet (entries, salary months and loans; ported from Finance Hub) */
+db.version(4).stores({ money: 'id, up, wk' });
+
+export const TABLES = ['tasks', 'checkins', 'settings', 'vault', 'vaultFiles', 'lists', 'trips', 'people', 'dates', 'notes', 'goals', 'money'];
 
 /* search text per table, kept in the _q field */
 const Q = {
@@ -45,7 +48,8 @@ const Q = {
   people: r => [r.name, r.rel, r.phone, r.notes].concat((r.gifts || []).map(g => g.t)).join(' '),
   dates: r => [r.label, r.kind].join(' '),
   notes: r => [r.type, r.title, r.body, (r.tags || []).join(' '), r.reason, r.alts, r.outcome].join(' '),
-  goals: r => [r.title, r.why].join(' ')
+  goals: r => [r.title, r.why].join(' '),
+  money: r => [r.n, r.k, r.party].join(' ')
 };
 
 let onError = () => {};

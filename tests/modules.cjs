@@ -20,15 +20,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const tasksWith = async txt => E('return (await d.all("tasks")).filter(t => t.title.indexOf(a) >= 0 && t.status === "open").length', txt);
   const go = async (h, sel) => { await page.goto(BASE + h); await page.waitForSelector(sel); };
 
-  await go('', '.hero'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.hero');
-  await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.hero');
+  await go('', '.dash'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.dash');
+  await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.dash');
   ok(true, 'offline start');
 
   /* Lists */
-  await go('#/lists', '.pick');
-  const names = await page.locator('.pick b').allInnerTexts();
-  ok(['Malé shop run', 'Home leave bring-back', 'Online order', 'Packing · home leave'].every(n => names.indexOf(n) >= 0), 'starter lists created: ' + names.join(', '));
-  await page.click('.pick:has-text("Malé shop run")'); await page.waitForSelector('#iIn');
+  /* an older named list from before the change gets merged into the one check list */
+  await E('await d.put("lists", { name: "Old shop list", kind: "shop", items: [{ id: "o1", t: "Old open item", qty: "", pri: 0, done: false }, { id: "o2", t: "Old done item", qty: "", pri: 0, done: true }] });');
+  await go('#/lists', '#iIn');
+  ok(await page.locator('.trow:has-text("Old open item")').count() === 1 && await page.locator('.trow:has-text("Old done item")').count() === 0, 'old list: open lines moved into the check list');
+  ok(await E('return (await d.all("lists")).filter(l => l.kind === "shop").length') === 0, 'old named lists removed');
+  ok(await page.locator('#lMenu').count() === 0 && (await page.innerText('.top-t')).indexOf('Check list') >= 0, 'one plain check list, no list menu');
   await page.fill('#iIn', 'rice 5kg x2 !'); await page.press('#iIn', 'Enter'); await page.waitForSelector('.trow:has-text("Rice 5kg")');
   await page.fill('#iIn', 'milk'); await page.press('#iIn', 'Enter'); await page.waitForSelector('.trow:has-text("Milk")');
   const rice = await page.innerText('.trow:has-text("Rice 5kg") small');
@@ -36,9 +38,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('.trow:has-text("Milk") .tick'); await page.waitForSelector('.trow.is-done:has-text("Milk")');
   ok((await page.locator('.trow').last().innerText()).indexOf('Milk') >= 0, 'ticked item moves to the bottom');
   await page.click('#lClear'); await page.waitForTimeout(200);
-  ok(await page.locator('.trow').count() === 1, 'remove ticked');
+  ok(await page.locator('.trow').count() === 2, 'remove ticked');
   await page.click('#toast button'); await page.waitForTimeout(200);
-  ok(await page.locator('.trow').count() === 2, 'undo brings it back');
+  ok(await page.locator('.trow').count() === 3, 'undo brings it back');
   await page.screenshot({ path: SHOTS + '/lists-375.png' });
 
   /* Travel */
@@ -98,18 +100,19 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.screenshot({ path: SHOTS + '/goals-375.png', fullPage: true });
 
   /* Home */
-  await go('#/home', '.hero');
+  await go('#/home', '.dash');
   const home = await page.innerText('#view');
-  ok(home.indexOf('Home leave · in 20 days') >= 0, 'Home travel countdown');
-  ok(home.indexOf('Test Mum’s birthday') >= 0, 'Home important dates');
-  ok(await page.locator('.card:has-text("Keep in touch") [data-touch]').count() === 1, 'Home keep-in-touch');
+  ok(home.indexOf('Home leave in 20 days') >= 0, 'Apps tile shows travel countdown');
+  await page.goto(BASE + '#/tasks/upcoming'); await page.waitForSelector('.tabs-x'); ok((await page.innerText('#view')).indexOf('Test Mum') >= 0, 'birthday reminder shows in Upcoming');
+  await page.goto(BASE + '#/family'); await page.waitForSelector('#pNew');
+  ok(await page.locator('.card:has-text("Keep in touch") [data-touch]').count() === 1, 'Family keep-in-touch');
   await page.click('[data-touch]'); await page.waitForTimeout(300);
   ok(await page.locator('.card:has-text("Keep in touch")').count() === 0, 'Done clears keep-in-touch');
   await page.screenshot({ path: SHOTS + '/home-full-375.png', fullPage: true });
 
   /* Search */
   await go('#/search', '#q');
-  for (const [q, label] of [['male shop', 'Malé shop run'], ['rice', 'Lists'], ['test mum', 'Family'], ['address', 'Notes'], ['ul102', 'Travel'], ['run 5', 'Goals']]) {
+  for (const [q, label] of [['rice', 'Lists'], ['test mum', 'Family'], ['address', 'Notes'], ['ul102', 'Travel'], ['run 5', 'Goals']]) {
     await page.fill('#q', q); await page.waitForTimeout(250);
     ok((await page.innerText('#res')).toLowerCase().indexOf(label.toLowerCase()) >= 0, 'search "' + q + '" → ' + label);
   }

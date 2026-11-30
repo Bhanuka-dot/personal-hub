@@ -18,9 +18,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 
   await page.goto(BASE);
-  await page.waitForSelector('.hero');
+  await page.waitForSelector('.dash');
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.reload(); await page.waitForSelector('.hero');
+  await page.reload(); await page.waitForSelector('.dash');
   ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
 
   /* parser checks in the real browser */
@@ -41,15 +41,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   /* go offline and reload: app must still render */
   await ctx.setOffline(true);
-  await page.reload(); await page.waitForSelector('.hero');
+  await page.reload(); await page.waitForSelector('.dash');
   ok(true, 'offline reload renders Home');
   const fontOk = await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 16px Poppins'); });
   ok(fontOk, 'Poppins loads offline');
 
-  /* capture from Home */
-  await page.fill('#homeCapIn', 'Call mum tmrw 7pm @call');
-  await page.press('#homeCapIn', 'Enter');
-  await page.waitForSelector('.trow:has-text("Call mum")');
+  /* capture from the + button */
+  await page.click('#navCap'); await page.fill('#capIn', 'Call mum tmrw 7pm @call'); await page.click('#capForm button[type=submit]');
+  await page.waitForSelector('#toast:has-text("Added")');
   await page.goto(BASE + '#/tasks/calls'); await page.waitForSelector('.tabs-x');
   ok(await page.locator('.trow:has-text("Call mum")').count() === 1, 'captured call appears in Calls');
   ok((await page.locator('.trow:has-text("Call mum") small').innerText()).indexOf('Tomorrow') >= 0, 'call is due tomorrow');
@@ -91,10 +90,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForSelector('[data-swap]');
   ok(await page.locator('[data-swap]').count() === 3, '4th priority asks which to swap');
   await page.locator('[data-swap]').first().click(); await page.waitForTimeout(200);
-  await page.goto(BASE + '#/home'); await page.waitForSelector('.hero');
-  ok(await page.locator('.card:has-text("Today’s 3") .pri').count() === 3, 'Home shows 3 priorities');
+  await page.goto(BASE + '#/home'); await page.waitForSelector('.dash');
+  ok((await page.innerText('.note .pill-d')).indexOf('left today') >= 0, 'Home Today card shows tasks left');
+  ok(await page.locator('.cl, .note, .wallet').count() === 3 && await page.locator('.docs, .pill-o').count() === 0, 'Home has Check list, Today and Wallet only');
+  await page.screenshot({ path: SHOTS + '/home-375.png' });
+  await page.evaluate(() => { const g = document.getElementById('pager'); g.scrollLeft = g.clientWidth; }); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => location.hash) === '#/apps', 'swiping left opens the Apps page');
+  ok(await page.locator('.app-t').count() === 8, 'Apps page has 8 module tiles');
 
-  /* check-in */
+  /* check-in (now in Tasks › Today) */
+  await page.goto(BASE + '#/tasks/today'); await page.waitForSelector('[data-energy]');
   await page.click('[data-energy="4"]'); await page.waitForTimeout(150);
   ok(await page.locator('[data-energy="4"][aria-pressed=true]').count() === 1, 'energy check-in saves');
   await page.screenshot({ path: SHOTS + '/home-375.png', fullPage: true });
@@ -130,7 +135,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   /* 390 wide */
   const p2 = await ctx.newPage(); await p2.setViewportSize({ width: 390, height: 844 });
-  await p2.goto(BASE); await p2.waitForSelector('.hero'); await p2.screenshot({ path: SHOTS + '/home-390.png', fullPage: true });
+  await p2.goto(BASE); await p2.waitForSelector('.dash'); await p2.screenshot({ path: SHOTS + '/home-390.png', fullPage: true });
 
   await browser.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

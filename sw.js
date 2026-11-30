@@ -1,5 +1,5 @@
 /* Offline cache for Personal Hub. Bump VERSION on every release and list every file in FILES. */
-const VERSION = 'hub-v3';
+const VERSION = 'hub-v6';
 const FILES = [
   './',
   './index.html',
@@ -37,11 +37,21 @@ const FILES = [
   './views/lists.js',
   './views/travel.js',
   './views/family.js',
-  './views/notes.js'
+  './views/notes.js',
+  './views/wallet.js',
+  './js/wallet.js'
 ];
 
+/* Install: download every file fresh (skip the browser's HTTP cache), so a new version never holds old copies. */
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(VERSION)
+      .then(c => Promise.all(FILES.map(f => fetch(new Request(f, { cache: 'reload' })).then(res => {
+        if (!res.ok) throw new Error('Could not fetch ' + f);
+        return c.put(f, res);
+      }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -52,19 +62,14 @@ self.addEventListener('activate', e => {
   );
 });
 
-/* Cache first, so it opens instantly with no signal. Refresh the copy in the background when online. */
+/* Serve only from this version's cache (instant, offline). No background overwrite:
+   a new version arrives only as a complete new cache when VERSION changes. */
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     caches.open(VERSION).then(cache =>
-      cache.match(req, { ignoreSearch: true }).then(hit => {
-        const net = fetch(req).then(res => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        }).catch(() => hit);
-        return hit || net;
-      })
+      cache.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req))
     )
   );
 });
