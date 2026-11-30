@@ -75,8 +75,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('#vAdd'); await page.click('[data-kind="visa"]');
   await page.fill('#dExp', await V('return u.addDays(u.today(), 20)')); await page.click('#dF button[type=submit]'); await page.waitForSelector('.fld');
   await page.goto(BASE + '#/vault'); await page.waitForSelector('.vrow'); await page.screenshot({ path: SHOTS + '/vault-list-375.png', fullPage: true });
-  await page.goto(BASE + '#/home'); await page.waitForSelector('.hero');
-  ok((await page.locator('.card:has(h2:has-text("Documents")) .vrow').allInnerTexts()).join(' ').indexOf('Visa expires in 20d') >= 0, 'Home shows "Visa expires in 20d"');
+  await page.goto(BASE + '#/home'); await page.waitForSelector('.dash');
+  ok((await page.innerText('.docs')).indexOf('Visa · 20d') >= 0, 'Home Documents tile shows "Visa · 20d"');
   ok((await page.innerText('#view')).indexOf('Test Passport') < 0, 'Home never shows document names');
   await page.screenshot({ path: SHOTS + '/home-vault-375.png', fullPage: true });
 

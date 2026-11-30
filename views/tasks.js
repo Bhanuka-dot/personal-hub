@@ -1,6 +1,8 @@
 /* Tasks: Today · Upcoming · Anytime · Waiting · Calls · Done */
 import { esc, icon, dayLabel, today } from '../js/util.js';
-import { all } from '../js/db.js';
+import { all, get, put } from '../js/db.js';
+import { openSheet, closeSheet } from '../js/ui.js';
+import { bus } from '../js/bus.js';
 import { buckets } from '../js/tasks.js';
 import { taskRow, emptyRow, bindTaskActions, reviewSheet, captureSheet } from './taskui.js';
 
@@ -22,6 +24,9 @@ export async function renderTasks(root, tab) {
   if (tab === 'today') {
     if (b.overdue.length) body += '<section class="card"><h2 class="late">Overdue</h2>' + b.overdue.map(taskRow).join('') + '</section>';
     body += '<section class="card"><h2>Today</h2>' + (b.today.length ? b.today.map(taskRow).join('') : emptyRow('Nothing due today.')) + '</section>';
+    const c = await get('checkins', today()), e = c ? c.energy : 0;
+    body += '<section class="card"><h2>Daily check-in</h2><p class="muted">Energy today</p><div class="energy" role="group" aria-label="Energy 1 to 5">' + [1, 2, 3, 4, 5].map(n => '<button type="button" data-energy="' + n + '" aria-pressed="' + (e === n) + '">' + n + '</button>').join('') + '</div>' +
+      (c && c.note ? '<p class="ci-note">' + esc(c.note) + '</p>' : '') + '<button class="btn sm wide" type="button" data-ci-note>' + (c && c.note ? 'Edit note' : 'Add a short note') + '</button></section>';
     body += '<button class="btn wide" type="button" id="tReview">' + icon('moon', 18) + 'End-of-day review</button>';
   } else if (tab === 'upcoming') body = '<section class="card">' + (b.upcoming.length ? grouped(b.upcoming) : emptyRow('No dated tasks ahead.')) + '</section>';
   else if (tab === 'anytime') body = '<section class="card"><h2>No date</h2>' + (b.anytime.length ? b.anytime.map(taskRow).join('') : emptyRow('Tasks without a date land here.')) + '</section>';
@@ -29,6 +34,14 @@ export async function renderTasks(root, tab) {
   else if (tab === 'calls') body = '<section class="card"><h2>Calls</h2>' + (b.calls.length ? b.calls.map(taskRow).join('') : emptyRow('Add with @call or start with "Call …".')) + '</section>';
   else body = '<section class="card"><h2>Done · last 50</h2>' + (b.done.length ? b.done.slice(0, 50).map(taskRow).join('') : emptyRow('Completed tasks show here.')) + '</section>';
   root.innerHTML = h + body;
+  root.querySelectorAll('[data-energy]').forEach(x => x.onclick = async () => { const c = (await get('checkins', today())) || { id: today() }; c.energy = +x.dataset.energy; await put('checkins', c); bus.refresh(); });
+  const cn = root.querySelector('[data-ci-note]');
+  if (cn) cn.onclick = async () => {
+    const c = (await get('checkins', today())) || { id: today() };
+    openSheet('Check-in note', '<form id="ciF"><textarea class="field" id="ciN" rows="4" autofocus placeholder="How did today go?">' + esc(c.note || '') + '</textarea><button class="btn primary wide" type="submit">Save</button></form>', sh => {
+      sh.querySelector('#ciF').onsubmit = async ev => { ev.preventDefault(); c.note = sh.querySelector('#ciN').value.trim(); await put('checkins', c); closeSheet(); bus.refresh(); };
+    });
+  };
   bindTaskActions(root);
   root.querySelector('#tAdd').onclick = () => captureSheet(tab === 'wait' ? '@wait ' : tab === 'calls' ? '@call ' : tab === 'today' ? 'today ' : '');
   const r = root.querySelector('#tReview'); if (r) r.onclick = reviewSheet;

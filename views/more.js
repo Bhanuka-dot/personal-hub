@@ -8,8 +8,8 @@ import { saveFile, pickFile, toast, confirmBox } from '../js/ui.js';
 import { DEFAULT_CATS } from './taskui.js';
 import { bus } from '../js/bus.js';
 
-const back = '<a class="disc" href="#/more" aria-label="Back">' + icon('back', 22) + '</a>';
-const head = (t, withBack) => '<header class="top">' + (withBack ? back : '') + '<div class="top-t' + (withBack ? '' : ' left') + '"><b class="title">' + esc(t) + '</b></div>' + (withBack ? '<span class="disc ghost"></span>' : '') + '</header>';
+const backTo = h => '<a class="disc" href="' + h + '" aria-label="Back">' + icon('back', 22) + '</a>';
+const head = (t, withBack) => '<header class="top">' + backTo(withBack ? '#/more' : '#/apps') + '<div class="top-t"><b class="title">' + esc(t) + '</b></div><span class="disc ghost"></span></header>';
 const link = (href, ic, t, sub) => '<a class="pick row" href="' + href + '"><span class="sicon">' + icon(ic, 20) + '</span><span><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></span>' + icon('chev', 18) + '</a>';
 
 export async function renderMore(root, sub) {
@@ -19,8 +19,9 @@ export async function renderMore(root, sub) {
   if (sub === 'install') return renderInstall(root);
   if (sub === 'privacy') return renderPrivacy(root);
   const lb = await lastBackup(), ch = await getCallHome();
-  root.innerHTML = head('More') +
+  root.innerHTML = head('Settings') +
     '<section class="card"><h2>Modules</h2>' + link('#/tasks/today', 'tasks', 'Daily Command', 'Tasks, calls, waiting on, review') +
+    link('#/wallet', 'wallet', 'Wallet', 'Salary, Maldives and Sri Lanka spending, loans') +
     link('#/vault', 'lock', 'Vault', 'Documents, expiry, encrypted photos') +
     link('#/lists', 'bag', 'Lists', 'Malé run, home-leave bring-back, online order, packing') +
     link('#/travel', 'plane', 'Travel', 'Trips, flights and transfers, packing, prep tasks') +

@@ -36,7 +36,7 @@ export async function renderLists(root, sub) {
   await seed();
   if (sub) return renderList(root, sub);
   const lists = (await all('lists')).sort((a, b) => (a.kind === 'template') - (b.kind === 'template') || a.cr - b.cr);
-  let h = '<header class="top"><a class="disc" href="#/more" aria-label="Back">' + icon('back', 22) + '</a><div class="top-t"><b class="title">Lists</b></div><button class="disc" type="button" id="lNew" aria-label="New list">' + icon('plus', 22) + '</button></header>';
+  let h = '<header class="top"><a class="disc" href="#/apps" aria-label="Back">' + icon('back', 22) + '</a><div class="top-t"><b class="title">Lists</b></div><button class="disc" type="button" id="lNew" aria-label="New list">' + icon('plus', 22) + '</button></header>';
   const group = (title, arr) => arr.length ? '<section class="card"><h2>' + esc(title) + '</h2>' + arr.map(l => '<a class="pick row" href="#/lists/' + l.id + '"><span class="sicon">' + icon(l.kind === 'shop' ? 'bag' : l.kind === 'other' ? 'tasks' : 'plane', 20) + '</span><span><b>' + esc(l.name) + '</b><small>' + (l.kind === 'template' ? (l.items || []).length + ' items · copied for each trip' : openCount(l) + ' to get' + ((l.items || []).length - openCount(l) ? ' · ' + ((l.items || []).length - openCount(l)) + ' done' : '')) + '</small></span>' + icon('chev', 18) + '</a>').join('') + '</section>' : '';
   h += group('Shopping', lists.filter(l => l.kind === 'shop')) + group('Packing', lists.filter(l => l.kind === 'packing')) + group('Checklists', lists.filter(l => l.kind === 'other')) + group('Templates', lists.filter(l => l.kind === 'template'));
   root.innerHTML = h;

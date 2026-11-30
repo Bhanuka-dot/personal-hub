@@ -20,12 +20,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const tasksWith = async txt => E('return (await d.all("tasks")).filter(t => t.title.indexOf(a) >= 0 && t.status === "open").length', txt);
   const go = async (h, sel) => { await page.goto(BASE + h); await page.waitForSelector(sel); };
 
-  await go('', '.hero'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.hero');
-  await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.hero');
+  await go('', '.dash'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('.dash');
+  await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.dash');
   ok(true, 'offline start');
 
   /* Lists */
-  await go('#/lists', '.pick');
+  await go('#/lists', '#lNew'); await page.waitForSelector('.pick:has-text("Malé")');
   const names = await page.locator('.pick b').allInnerTexts();
   ok(['Malé shop run', 'Home leave bring-back', 'Online order', 'Packing · home leave'].every(n => names.indexOf(n) >= 0), 'starter lists created: ' + names.join(', '));
   await page.click('.pick:has-text("Malé shop run")'); await page.waitForSelector('#iIn');
@@ -98,11 +98,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.screenshot({ path: SHOTS + '/goals-375.png', fullPage: true });
 
   /* Home */
-  await go('#/home', '.hero');
+  await go('#/home', '.dash');
   const home = await page.innerText('#view');
-  ok(home.indexOf('Home leave · in 20 days') >= 0, 'Home travel countdown');
-  ok(home.indexOf('Test Mum’s birthday') >= 0, 'Home important dates');
-  ok(await page.locator('.card:has-text("Keep in touch") [data-touch]').count() === 1, 'Home keep-in-touch');
+  ok(home.indexOf('Home leave in 20 days') >= 0, 'Apps tile shows travel countdown');
+  ok((await page.innerText('.pill-o')).indexOf('Test Mum') >= 0, 'Coming up pill shows the birthday');
+  await page.goto(BASE + '#/family'); await page.waitForSelector('#pNew');
+  ok(await page.locator('.card:has-text("Keep in touch") [data-touch]').count() === 1, 'Family keep-in-touch');
   await page.click('[data-touch]'); await page.waitForTimeout(300);
   ok(await page.locator('.card:has-text("Keep in touch")').count() === 0, 'Done clears keep-in-touch');
   await page.screenshot({ path: SHOTS + '/home-full-375.png', fullPage: true });

@@ -34,7 +34,7 @@ export async function renderTravel(root, sub) {
   const cur = trips.filter(t => !t.depart || t.depart >= today() || (t.ret && t.ret >= today())), past = trips.filter(t => cur.indexOf(t) < 0).reverse();
   const row = t => '<a class="vrow" href="#/travel/' + t.id + '"><span class="sicon">' + icon('plane', 20) + '</span><span class="vt"><b>' + esc(t.title) + '</b><small>' + esc([t.dest, t.depart ? dayLabel(t.depart) + (t.ret ? ' → ' + dayLabel(t.ret) : '') : 'No date'].filter(Boolean).join(' · ')) + '</small></span>' +
     (t.depart ? '<span class="st ' + (cur.indexOf(t) >= 0 ? 'st-expiring' : '') + '">' + esc(countdown(t)) + '</span>' : '') + '</a>';
-  root.innerHTML = '<header class="top"><a class="disc" href="#/more" aria-label="Back">' + icon('back', 22) + '</a><div class="top-t"><b class="title">Travel</b></div><button class="disc" type="button" id="tNew" aria-label="New trip">' + icon('plus', 22) + '</button></header>' +
+  root.innerHTML = '<header class="top"><a class="disc" href="#/apps" aria-label="Back">' + icon('back', 22) + '</a><div class="top-t"><b class="title">Travel</b></div><button class="disc" type="button" id="tNew" aria-label="New trip">' + icon('plus', 22) + '</button></header>' +
     '<section class="card"><h2>Coming up</h2>' + (cur.length ? cur.map(row).join('') : '<p class="empty">No trips planned. Tap + to add your next home leave.</p>') + '</section>' +
     (past.length ? '<section class="card"><h2>Past</h2>' + past.slice(0, 10).map(row).join('') + '</section>' : '') +
     '<a class="pick row card-link" href="#/lists"><span class="sicon">' + icon('tasks', 20) + '</span><span><b>Packing templates</b><small>Edit the list each trip starts from</small></span>' + icon('chev', 18) + '</a>';

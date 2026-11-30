@@ -9,7 +9,7 @@ export function openSheet(title, html, onMount) {
   wrap.hidden = false;
   document.body.classList.add('locked');
   sh.querySelector('[data-close]').onclick = closeSheet;
-  if (onMount) onMount(sh);
+  if (onMount) onMount(sh.querySelector('.sheet-body'));   // fresh element each time, so listeners never pile up
   const f = sh.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 60);
   return sh;
 }

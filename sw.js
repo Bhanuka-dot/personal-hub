@@ -1,5 +1,5 @@
 /* Offline cache for Personal Hub. Bump VERSION on every release and list every file in FILES. */
-const VERSION = 'hub-v3';
+const VERSION = 'hub-v4';
 const FILES = [
   './',
   './index.html',
@@ -37,7 +37,9 @@ const FILES = [
   './views/lists.js',
   './views/travel.js',
   './views/family.js',
-  './views/notes.js'
+  './views/notes.js',
+  './views/wallet.js',
+  './js/wallet.js'
 ];
 
 self.addEventListener('install', e => {

@@ -2,7 +2,7 @@
 
 A private, offline-first personal app for iPhone (including iPhone 7 / iOS 15), iPhone Home Screen and Mac. There is no account, no server and no tracking. Data lives only on the device.
 
-Built the same way as garden-daybook: plain HTML/CSS/JS modules, no build step, the matte dark theme (`theme/matte.css`) and Poppins bundled for offline use.
+Built the same way as garden-daybook: plain HTML/CSS/JS modules, no build step, a teal-slate theme (`theme/matte.css`: #0D1D21 · #122E35 · #2B4951 · #687D8A · silver #ADAEB5 · orange #F0A44B) and Poppins bundled for offline use.
 
 ## Phase status
 | Phase | Scope | State |
@@ -11,7 +11,9 @@ Built the same way as garden-daybook: plain HTML/CSS/JS modules, no build step, 
 | 2 | Vault: 6-digit PIN, AES-256 encryption, documents and photos, expiry → renewal tasks, auto-lock, recovery code | **Done** |
 | 3 | Lists (Malé run, home-leave bring-back, online order, packing templates), Travel (trips, flights/transfers, packing, prep tasks, countdown), Family & Home (birthdays, anniversaries, keep in touch, requests, gift ideas, important dates), Notes (notes, ideas, lessons, decisions, snippets) and quarter goals | **Done** |
 
-Dropped on purpose: cargo tracking, money/expenses (Finance Hub stays separate), roster/leave balance, assets and subscriptions.
+| 4 | Redesign: dashboard Home (Check list with BS watermark, Documents, Today, Coming up, Wallet), swipe-left Apps page with big tiles and backup, teal theme, **Wallet** (Finance Hub rebuilt offline: salary periods, Maldives / Sri Lanka / sent home, loans, savings, editable rates, CSV export/import) | **Done** |
+
+Dropped on purpose: cargo tracking, roster/leave balance, assets and subscriptions, Finance Hub's online "Ask" tab.
 
 ## Publish (one time)
 GitHub repo → **Settings → Pages** → *Deploy from a branch* → branch, folder `/ (root)` → Save.
@@ -36,6 +38,11 @@ Mac and iPhone don't sync. To move data, save a backup → AirDrop it → Restor
 
 ## Quick Capture words
 `tmrw` `fri` `next week` `in 3 days` `12 dec` `12/12` · `7pm` `19:00` `at 4` · `@call` `@wait` · `!` (today priority) · `#tag` · `daily` `every week` `every fri` `monthly` `yearly`
+
+## Wallet
+- Same logic as Finance Hub: each entry counts against the salary that paid for it; Maldives spending in MVR/USD, Sri Lanka spending in LKR, transfers USD → LKR, savings bucket, loans paid down by linked expenses.
+- Rates (USD→MVR, USD→LKR, MVR→LKR) are edited by hand in Wallet → settings; each entry keeps the rate it was saved with.
+- **Moving old data in:** restore a Wallet import file (private, never in this repo) or use Wallet → settings → Import CSV with a Finance Hub CSV. Importing the same CSV twice adds nothing.
 
 ## Vault security
 - **Keys:** one random AES-256 data key encrypts every document and photo. That key is stored wrapped twice: by your 6-digit PIN and by your recovery code. Both use PBKDF2-SHA256 at 150k–600k iterations, tuned per device.
@@ -64,6 +71,7 @@ python3 -m http.server 8765
 NODE_PATH=$(npm root -g) node tests/smoke.cjs     # Phase 1: Playwright offline test, screenshots in tests/shots/
 NODE_PATH=$(npm root -g) node tests/vault.cjs     # Phase 2: Vault (encryption, locks, recovery, restore)
 NODE_PATH=$(npm root -g) node tests/modules.cjs   # Phase 3: Lists, Travel, Family, Notes, Goals
+NODE_PATH=$(npm root -g) node tests/wallet.cjs    # Wallet: balances, loans, CSV round trip, backup
 ```
 Before every release:
 1. Bump `VERSION` in `sw.js` and list any new file in `FILES`.
