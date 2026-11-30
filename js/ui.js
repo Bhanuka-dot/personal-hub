@@ -53,7 +53,7 @@ export function banner(id, html) {
 
 /* save a file: iPhone share sheet (Save to Files / AirDrop), otherwise a download */
 export async function saveFile(name, text, type) {
-  const blob = new Blob([text], { type: type || 'application/json' });
+  const blob = text instanceof Blob ? text : new Blob([text], { type: type || 'application/json' });
   try {
     const f = new File([blob], name, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
@@ -77,4 +77,12 @@ export function pickFile(accept) {
     };
     i.click();
   });
+}
+
+export async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) {
+    const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0';
+    document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); return ok;
+  }
 }

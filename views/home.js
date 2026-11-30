@@ -8,10 +8,24 @@ import { lastBackup } from '../js/backup.js';
 import { getSetting } from '../js/db.js';
 import { toast, openSheet, closeSheet } from '../js/ui.js';
 import { bus } from '../js/bus.js';
+import { expiryAlerts, KINDS } from '../js/vault.js';
 
-function hero(b, pris) {
+function docHero(a) {
+  return '<a class="hero" href="#/vault/' + a.id + '"><p class="eyebrow">Document · ' + (a.days < 0 ? 'expired' : 'expires soon') + '</p><h1>' + esc(a.text) + '</h1>' +
+    '<span class="disc hero-done" aria-hidden="true">' + icon((KINDS[a.kind] || KINDS.other).icon, 22) + '</span>' +
+    '<div class="chips"><span class="chip light">' + icon('cal', 14) + esc(dayLabel(a.expiry)) + '</span>' + (a.renewing ? '<span class="chip">Renewal in progress</span>' : '<span class="chip">Open vault</span>') + '</div></a>';
+}
+function docCard(alerts) {
+  if (!alerts.length) return '';
+  return '<section class="card"><h2>Documents<a class="more" href="#/vault">Vault</a></h2>' + alerts.map(a =>
+    '<a class="vrow" href="#/vault/' + a.id + '"><span class="sicon">' + icon((KINDS[a.kind] || KINDS.other).icon, 20) + '</span><span class="vt"><b>' + esc(a.text) + '</b><small>' + esc(dayLabel(a.expiry)) + (a.renewing ? ' · renewing' : '') + '</small></span>' +
+    '<span class="st st-' + (a.days < 0 ? 'expired' : 'expiring') + '">' + (a.days < 0 ? 'Expired' : a.days + 'd') + '</span></a>').join('') + '</section>';
+}
+function hero(b, pris, alerts) {
   let t = null, eyebrow = '';
+  const urgent = alerts.filter(a => a.days <= 7 && !a.renewing)[0];
   if (b.overdue.length) { t = b.overdue[0]; eyebrow = 'Overdue · ' + Math.abs(daysBetween(today(), t.due)) + 'd late'; }
+  else if (urgent) return docHero(urgent);
   else if (pris.length) { t = pris[0]; eyebrow = 'Priority 1 today'; }
   else if (b.today.length) { t = b.today[0]; eyebrow = 'Next today'; }
   if (!t) {
@@ -76,7 +90,10 @@ export async function renderHome(root) {
   if (win && !called) h += '<section class="strip"><span class="sicon">' + icon('phone', 20) + '</span><div><b>' + esc(ch.label) + '</b><small>Window open until ' + esc(timeLabel(win.to)) + '</small></div><button class="btn sm primary" type="button" id="called">Called</button></section>';
   if (!lb || daysBetween(lb, today()) >= 7) h += '<a class="strip warn" href="#/more/backup"><span class="sicon">' + icon('shield', 20) + '</span><div><b>Back up your data</b><small>' + (lb ? 'Last backup ' + daysBetween(lb, today()) + ' days ago' : 'No backup yet') + '</small></div>' + icon('chev', 18) + '</a>';
 
-  h += hero(b, pris) + stats(b) + priCard(pris);
+  const alerts = await expiryAlerts();
+  h += hero(b, pris, alerts) + stats(b);
+  h += '<nav class="mods" aria-label="Modules"><a href="#/vault">' + icon('lock', 18) + 'Vault</a><a href="#/tasks/today">' + icon('tasks', 18) + 'Tasks</a><a href="#/more">' + icon('grid', 18) + 'All</a></nav>';
+  h += docCard(alerts) + priCard(pris);
   if (hour >= 17 && !reviewed && (b.overdue.length + b.today.length)) h += '<button class="strip" type="button" id="review"><span class="sicon">' + icon('moon', 20) + '</span><div><b>End-of-day review</b><small>' + (b.overdue.length + b.today.length) + ' open for today</small></div>' + icon('chev', 18) + '</button>';
   h += listCard('Coming up · 7 days', '#/tasks/upcoming', b.week, 'Nothing in the next 7 days.', 5);
   if (b.calls.length) h += listCard('Calls', '#/tasks/calls', b.calls, '', 4);

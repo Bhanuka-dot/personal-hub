@@ -21,7 +21,8 @@ export async function renderMore(root, sub) {
   const lb = await lastBackup(), ch = await getCallHome();
   root.innerHTML = head('More') +
     '<section class="card"><h2>Modules</h2>' + link('#/tasks/today', 'tasks', 'Daily Command', 'Tasks, calls, waiting on, review') +
-    '<p class="muted small">Next phases add: Vault · Logistics & Travel · Family & Home · Growth & Notes · Assets & Subscriptions.</p></section>' +
+    link('#/vault', 'lock', 'Vault', 'Documents, expiry, encrypted photos') +
+    '<p class="muted small">Next phases add: Logistics & Travel · Family & Home · Growth & Notes · Assets & Subscriptions.</p></section>' +
     '<section class="card"><h2>Setup</h2>' +
     link('#/more/callhome', 'phone', 'Call Home', ch.on ? nextWindowLabel(ch) || 'On' : 'Off') +
     link('#/more/categories', 'grid', 'Task categories', 'Edit the list') +
@@ -48,7 +49,8 @@ async function renderBackup(root) {
     const p = await previewRestore(txt);
     if (!p) { toast('That file is not a Personal Hub backup'); return; }
     if (!p.sum.added && !p.sum.updated) { toast('Nothing new in that backup'); return; }
-    const note = p.newer ? ' The file is from a newer app version; update the app first if anything looks missing.' : '';
+    const vnote = p.vaultSkipped ? ' The backup has a different vault (other PIN); its documents are skipped so this device’s vault stays intact.' : '';
+    const note = vnote + (p.newer ? ' The file is from a newer app version; update the app first if anything looks missing.' : '');
     if (!(await confirmBox('Restore this backup?', p.sum.added + ' new and ' + p.sum.updated + ' newer records will be merged in. Saved ' + (p.at || '').slice(0, 10) + '.' + note, 'Restore'))) return;
     await applyRestore(p); bus.refresh(); toast('Restored · ' + (p.sum.added + p.sum.updated) + ' records');
   };
@@ -98,7 +100,9 @@ function renderInstall(root) {
 
 function renderPrivacy(root) {
   root.innerHTML = head('Privacy and limits', true) +
-    '<section class="card"><h2>Where your data lives</h2><ul class="steps"><li>Only on this device, in the browser database (IndexedDB). No account, no server, no tracking.</li><li>The app code on GitHub contains no personal data.</li><li>Backups are plain files you control. Treat them as private.</li></ul>' +
+    '<section class="card"><h2>Where your data lives</h2><ul class="steps"><li>Only on this device, in the browser database (IndexedDB). No account, no server, no tracking.</li><li>The app code on GitHub contains no personal data.</li><li>Backups are plain files you control. Treat them as private.</li>' +
+    '<li>Vault documents and photos are encrypted with AES-256 using a key protected by your 6-digit PIN. Inside a backup they stay encrypted, but someone with the file and a fast computer could try all million PINs, so keep backups private. Document type and expiry dates are not encrypted (needed for reminders).</li>' +
+    '<li>A web app cannot use Face ID or the Secure Enclave. The PIN is the only lock.</li></ul>' +
     '<h2>What iPhone web apps cannot do</h2><ul class="steps"><li>No notifications on iOS 15, no background timers. Reminders show when you open the app; use <b>Add to Calendar</b> for real alerts.</li><li>No Apple Health data (steps, sleep).</li><li>Safari can clear data if the phone runs very low on storage. Weekly backups protect you.</li></ul>' +
     '<h2>Storage</h2><p class="muted" id="est">Checking…</p>' + (dbOk ? '' : '<p class="late">Storage is blocked in this browser mode. Nothing can be saved.</p>') + '</section>';
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { $('#est', root).textContent = 'Using ' + (e.usage / 1048576).toFixed(1) + ' MB' + (e.quota ? ' of about ' + Math.round(e.quota / 1048576) + ' MB available.' : '.'); }).catch(() => { $('#est', root).textContent = 'Not available in this browser.'; });

@@ -8,6 +8,8 @@ import { renderTasks } from '../views/tasks.js';
 import { renderSearch } from '../views/search.js';
 import { renderMore } from '../views/more.js';
 import { captureSheet, editSheet } from '../views/taskui.js';
+import { renderVault, closeViewer } from '../views/vault.js';
+import { lock, touch, onLockChange, syncVaultTasks, onHold } from './vault.js';
 
 const NAV = [['home', 'Home', 'home'], ['tasks', 'Tasks', 'tasks'], ['capture', 'Capture', 'plus'], ['search', 'Search', 'search'], ['more', 'More', 'grid']];
 
@@ -24,8 +26,9 @@ async function route() {
   const page = parts[0] || 'home', sub = parts[1] || '';
   const view = $('#view');
   if (page === 'task' && sub) { history.replaceState(null, '', '#/tasks/today'); drawNav('tasks'); await renderTasks(view, 'today'); editSheet(sub); return; }
-  drawNav(page);
-  if (page === 'tasks') await renderTasks(view, sub);
+  drawNav(page === 'vault' ? 'more' : page);
+  view.onclick = null;
+  if (page === 'vault') await renderVault(view, sub); else if (page === 'tasks') await renderTasks(view, sub);
   else if (page === 'search') await renderSearch(view);
   else if (page === 'more') await renderMore(view, sub);
   else await renderHome(view);
@@ -46,9 +49,14 @@ async function boot() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   window.addEventListener('hashchange', () => { closeSheet(); refresh(true); window.scrollTo(0, 0); });
   window.addEventListener('online', onlineBadge); window.addEventListener('offline', onlineBadge); onlineBadge();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheetOpen()) refresh(false); });
   $('#sheetBackdrop').onclick = closeSheet;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+  /* vault auto-lock: 2 min idle, or as soon as the app leaves the screen */
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, touch, true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!onHold()) lock(); } else syncVaultTasks().then(() => { if (!sheetOpen()) refresh(false); }).catch(() => {}); });
+  window.addEventListener('pagehide', () => { if (!onHold()) lock(); });
+  onLockChange(open => { if (!open) { closeViewer(); if (sheetOpen()) closeSheet(); if ((location.hash || '').indexOf('#/vault') === 0) refresh(true); } });
+  if (ok) await syncVaultTasks().catch(e => console.error(e));
   await refresh(true);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

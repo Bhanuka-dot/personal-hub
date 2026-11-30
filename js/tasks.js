@@ -75,9 +75,11 @@ export async function setPriority(id, swapOutId) {
 export const clearPriority = id => patch('tasks', id, { pri: null, priDate: '' });
 
 /* for later modules: e.g. upsertTaskFromSource('vault', docId, {title:'Renew passport', due}) */
-export async function upsertTaskFromSource(src, srcId, fields) {
+/* opts.update=false: create once, then leave it alone (keeps the user's snoozes and edits) */
+export async function upsertTaskFromSource(src, srcId, fields, opts) {
   const hit = await db.tasks.where('[src+srcId]').equals([src, srcId]).first();
-  if (hit && !hit.del) return patch('tasks', hit.id, fields);
+  if (hit && hit.del) return hit;            // the user deleted it: never bring it back
+  if (hit) return hit.status === 'open' && !(opts && opts.update === false) ? patch('tasks', hit.id, fields) : hit;
   return addTask(Object.assign({ src, srcId }, fields));
 }
 

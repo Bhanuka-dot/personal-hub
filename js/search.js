@@ -25,6 +25,8 @@ export async function search(q) {
   if (!words.length) return [];
   const groups = [];
   for (const s of SOURCES) {
+    if (s.locked && s.locked()) { groups.push({ label: s.label, icon: s.icon, items: [{ title: s.lockedTitle, sub: s.lockedSub, href: s.lockedHref, id: '' }] }); continue; }
+    if (s.query) { const items = s.query(words); if (items.length) groups.push({ label: s.label, icon: s.icon, items: items.slice(0, 30) }); continue; }
     const rows = (await all(s.table)).filter(r => (!s.filter || s.filter(r)) && words.every(w => (r._q || '').indexOf(w) >= 0));
     rows.sort((a, b) => (b.up || 0) - (a.up || 0));
     if (rows.length) groups.push({ label: s.label, icon: s.icon, items: rows.slice(0, 30).map(r => ({ title: s.title(r), sub: s.sub(r), href: s.href(r), id: r.id })) });

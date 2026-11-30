@@ -8,8 +8,8 @@ Built the same way as garden-daybook: plain HTML/CSS/JS modules, no build step, 
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Shell, Home, Quick Capture, Daily Command (tasks, calls, waiting, priorities, recurring, snooze, review), Call Home, search, backup/restore, offline | **Done** |
-| 2 | Vault: 6-digit PIN, AES-GCM encryption, documents, expiry → renewal tasks, auto-lock | Next |
-| 3 | Restock, Cargo, Travel (packing templates, countdown) + Finance Hub CSV queue | |
+| 2 | Vault: 6-digit PIN, AES-256 encryption, documents and photos, expiry → renewal tasks, auto-lock, recovery code | **Done** |
+| 3 | Restock, Cargo, Travel (packing templates, countdown) + Finance Hub CSV queue | Next |
 | 4 | Family & Home, maintenance tracker | |
 | 5 | Growth & Notes (incl. decisions, snippets), Assets + Subscriptions | |
 | 6 | Cross-module polish, encrypted full backup, deploy | |
@@ -38,6 +38,15 @@ Mac and iPhone don't sync. To move data, save a backup → AirDrop it → Restor
 ## Quick Capture words
 `tmrw` `fri` `next week` `in 3 days` `12 dec` `12/12` · `7pm` `19:00` `at 4` · `@call` `@wait` · `!` (today priority) · `#tag` · `daily` `every week` `every fri` `monthly` `yearly`
 
+## Vault security
+- **Keys:** one random AES-256 data key encrypts every document and photo. That key is stored wrapped twice: by your 6-digit PIN and by your recovery code. Both use PBKDF2-SHA256 at 150k–600k iterations, tuned per device.
+- **Wrong PIN:** fails decryption; no PIN hash is stored. After 5 wrong tries the app makes you wait (30 s, 1 min, then 5 min).
+- **Auto-lock:** after 2 minutes idle, and as soon as you leave the app. It stays open only while the photo picker is showing.
+- **Not encrypted:** document type, expiry date and reminder days, so Home alerts and "Renew passport" tasks work while locked. Tasks and alerts never contain names or numbers.
+- **What it doesn't protect against:** someone with a copy of your backup file and a fast computer can try all one million 6-digit PINs. Keep backup files private. A web app cannot use Face ID or the Secure Enclave.
+- **Forgot PIN:** use the recovery code to set a new one. With neither the PIN nor the code, the vault cannot be opened by anyone.
+- **Restore:** a backup's vault only opens with the PIN or recovery code it was made with. If this device already has a vault with documents, a backup from a *different* vault is skipped (not merged).
+
 ## Limits (iPhone web apps)
 - No notifications on iOS 15 and no background timers. Reminders appear when you open the app. For a real alert, use **Add to Calendar** (exports a `.ics` file with an alarm).
 - No Apple Health data.
@@ -53,7 +62,8 @@ Mac and iPhone don't sync. To move data, save a backup → AirDrop it → Restor
 ## Develop
 ```
 python3 -m http.server 8765
-NODE_PATH=$(npm root -g) node tests/smoke.cjs     # Playwright offline test, screenshots in tests/shots/
+NODE_PATH=$(npm root -g) node tests/smoke.cjs     # Phase 1: Playwright offline test, screenshots in tests/shots/
+NODE_PATH=$(npm root -g) node tests/vault.cjs     # Phase 2: Vault (encryption, locks, recovery, restore)
 ```
 Before every release:
 1. Bump `VERSION` in `sw.js` and list any new file in `FILES`.

@@ -13,16 +13,21 @@ db.version(1).stores({
   checkins: 'id, up',          // id = 'YYYY-MM-DD'
   settings: 'id, up'           // id = setting key
 });
-/* Phase 2+ add tables here, e.g.
-db.version(2).stores({ vault: 'id, up, expiry', vaultFiles: 'id, up' }); */
+/* v2 (Phase 2): Vault. Sensitive fields live encrypted in `enc`; only kind/expiry/reminders are plain. */
+db.version(2).stores({
+  vault: 'id, up, kind, expiry',
+  vaultFiles: 'id, up, docId'
+});
 
-export const TABLES = ['tasks', 'checkins', 'settings'];
+export const TABLES = ['tasks', 'checkins', 'settings', 'vault', 'vaultFiles'];
 
 /* search text per table, kept in the _q field */
 const Q = {
   tasks: r => [r.title, r.note, (r.tags || []).join(' '), r.cat, r.list === 'call' ? 'call' : r.list === 'wait' ? 'waiting' : ''].join(' '),
   checkins: r => [r.id, r.note].join(' '),
-  settings: () => ''
+  settings: () => '',
+  vault: () => '',            // never index vault text in plain
+  vaultFiles: () => ''
 };
 
 let onError = () => {};
