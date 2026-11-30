@@ -1,0 +1,35 @@
+/* Tasks: Today · Upcoming · Anytime · Waiting · Calls · Done */
+import { esc, icon, dayLabel, today } from '../js/util.js';
+import { all } from '../js/db.js';
+import { buckets } from '../js/tasks.js';
+import { taskRow, emptyRow, bindTaskActions, reviewSheet, captureSheet } from './taskui.js';
+
+const TABS = [['today', 'Today'], ['upcoming', 'Upcoming'], ['anytime', 'Anytime'], ['wait', 'Waiting'], ['calls', 'Calls'], ['done', 'Done']];
+
+function grouped(items) {
+  let h = '', cur = null;
+  items.forEach(t => { if (t.due !== cur) { cur = t.due; h += '<h3 class="day">' + esc(dayLabel(t.due)) + '</h3>'; } h += taskRow(t); });
+  return h;
+}
+
+export async function renderTasks(root, tab) {
+  tab = TABS.some(x => x[0] === tab) ? tab : 'today';
+  const b = buckets(await all('tasks'));
+  const count = { today: b.overdue.length + b.today.length, upcoming: b.upcoming.length, anytime: b.anytime.length, wait: b.wait.length, calls: b.calls.length, done: 0 };
+  let h = '<header class="top"><div class="top-t left"><b class="title">Tasks</b></div><button class="disc" type="button" id="tAdd" aria-label="New task">' + icon('plus', 22) + '</button></header>';
+  h += '<nav class="tabs-x" aria-label="Task lists">' + TABS.map(([k, l]) => '<a href="#/tasks/' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + l + (count[k] ? '<span>' + count[k] + '</span>' : '') + '</a>').join('') + '</nav>';
+  let body = '';
+  if (tab === 'today') {
+    if (b.overdue.length) body += '<section class="card"><h2 class="late">Overdue</h2>' + b.overdue.map(taskRow).join('') + '</section>';
+    body += '<section class="card"><h2>Today</h2>' + (b.today.length ? b.today.map(taskRow).join('') : emptyRow('Nothing due today.')) + '</section>';
+    body += '<button class="btn wide" type="button" id="tReview">' + icon('moon', 18) + 'End-of-day review</button>';
+  } else if (tab === 'upcoming') body = '<section class="card">' + (b.upcoming.length ? grouped(b.upcoming) : emptyRow('No dated tasks ahead.')) + '</section>';
+  else if (tab === 'anytime') body = '<section class="card"><h2>No date</h2>' + (b.anytime.length ? b.anytime.map(taskRow).join('') : emptyRow('Tasks without a date land here.')) + '</section>';
+  else if (tab === 'wait') body = '<section class="card"><h2>Waiting on</h2>' + (b.wait.length ? b.wait.map(taskRow).join('') : emptyRow('Add with @wait, e.g. "waiting on cargo receipt @wait".')) + '</section>';
+  else if (tab === 'calls') body = '<section class="card"><h2>Calls</h2>' + (b.calls.length ? b.calls.map(taskRow).join('') : emptyRow('Add with @call or start with "Call …".')) + '</section>';
+  else body = '<section class="card"><h2>Done · last 50</h2>' + (b.done.length ? b.done.slice(0, 50).map(taskRow).join('') : emptyRow('Completed tasks show here.')) + '</section>';
+  root.innerHTML = h + body;
+  bindTaskActions(root);
+  root.querySelector('#tAdd').onclick = () => captureSheet(tab === 'wait' ? '@wait ' : tab === 'calls' ? '@call ' : tab === 'today' ? 'today ' : '');
+  const r = root.querySelector('#tReview'); if (r) r.onclick = reviewSheet;
+}

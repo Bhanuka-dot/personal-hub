@@ -1,0 +1,37 @@
+/* MATTE DARK THEME: every colour, shadow, radius and the font in --m-* tokens.
+   No glass, no blur, no glow: depth = dark shadows + 1px top highlight. */
+@font-face{font-family:"Poppins";font-weight:400;font-style:normal;font-display:swap;src:url(../vendor/fonts/poppins-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Poppins";font-weight:500;font-style:normal;font-display:swap;src:url(../vendor/fonts/poppins-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Poppins";font-weight:600;font-style:normal;font-display:swap;src:url(../vendor/fonts/poppins-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Poppins";font-weight:700;font-style:normal;font-display:swap;src:url(../vendor/fonts/poppins-latin-700-normal.woff2) format("woff2")}
+:root[data-theme="matte"]{
+  --m-bg:linear-gradient(225deg,#000000 0%,#0b0b0d 25%,#25272c 60%,#3d4047 100%);
+  --m-tile:linear-gradient(160deg,#30333a 0%,#212328 100%);
+  --m-tile-solid:#282a30;
+  --m-raised:linear-gradient(160deg,#3a3d44 0%,#272a2f 100%);
+  --m-border:1px solid rgba(255,255,255,.10);
+  --m-shadow:0 14px 28px rgba(0,0,0,.70),0 3px 6px rgba(0,0,0,.55),inset 0 1.5px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.5);
+  --m-shadow-sm:0 4px 8px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.16);
+  --m-r-tile:20px; --m-r-card:24px;
+  --m-lime:#a4e870; --m-on-lime:#1c2a1a;
+  --m-amber:#e3b04f; --m-violet:#b79bf0; --m-oxa:#f0a05a; --m-osl:#6fb2f0;
+  --m-text:#f0f2f4; --m-head:#f2f4f6;
+  --m-text-2:#9a9ea6;   /* spec #7d818a lifted to pass WCAG AA (4.7:1 on tiles) */
+  --m-eyebrow:#989ca4;  /* spec #6c7078 lifted to pass WCAG AA */
+  --m-icon-off:#7d818a; /* inactive nav icons: 3:1 is enough for icons */
+  --m-ring:#5a5f68;
+  --m-nav:linear-gradient(160deg,#33363d 0%,#202226 100%);
+  --m-nav-shadow:0 16px 32px rgba(0,0,0,.8),inset 0 1.5px 0 rgba(255,255,255,.16);
+  --m-nav-on:#0c0c0e;
+  --m-fab-shadow:0 14px 28px rgba(0,0,0,.75),inset 0 1.5px 0 rgba(255,255,255,.35);
+  --m-font:"Poppins","Inter",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+
+  --m-r-disc:50%;
+  --m-disc:radial-gradient(circle at 35% 30%,#3e4148 0%,#2a2c32 70%);
+  --m-disc-shadow:0 10px 20px rgba(0,0,0,.65),0 2px 4px rgba(0,0,0,.5),inset 0 1.5px 0 rgba(255,255,255,.18),inset 0 -2px 3px rgba(0,0,0,.45);
+  --m-well:#16171a;
+  --m-well-shadow:inset 0 2px 4px rgba(0,0,0,.5);
+  --m-input:#1a1b1f;
+  --m-sheet-shadow:0 24px 60px rgba(0,0,0,.85),inset 0 1.5px 0 rgba(255,255,255,.12);
+  --m-green:#7fcf5a; --m-red:#ff8a82; --m-red-soft:rgba(255,105,97,.15);
+}
