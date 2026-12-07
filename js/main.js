@@ -14,6 +14,7 @@ import { renderTravel } from '../views/travel.js';
 import { renderFamily, syncDateTasks } from '../views/family.js';
 import { renderNotes, renderGoals } from '../views/notes.js';
 import { renderWallet } from '../views/wallet.js';
+import { renderBrief } from '../views/brief.js';
 import { touch, onLockChange, syncVaultTasks, checkIdle } from './vault.js';
 
 const NAV = [['home', 'Home', 'home'], ['tasks', 'Tasks', 'tasks'], ['capture', 'Capture', 'plus'], ['search', 'Search', 'search'], ['apps', 'Apps', 'grid']];
@@ -32,8 +33,8 @@ async function route() {
   const page = parts[0] || 'home', sub = parts[1] || '';
   const view = $('#view');
   if (page === 'task' && sub) { history.replaceState(null, '', '#/tasks/today'); drawNav('tasks'); await renderTasks(view, 'today'); editSheet(sub); return; }
-  const MODS = { vault: renderVault, lists: renderLists, travel: renderTravel, family: renderFamily, notes: renderNotes, goals: renderGoals, wallet: renderWallet };
-  drawNav(MODS[page] || page === 'more' ? 'apps' : page);
+  const MODS = { brief: renderBrief, vault: renderVault, lists: renderLists, travel: renderTravel, family: renderFamily, notes: renderNotes, goals: renderGoals, wallet: renderWallet };
+  drawNav(page === 'brief' ? 'home' : MODS[page] || page === 'more' ? 'apps' : page);
   view.onclick = null;
   if (MODS[page]) await MODS[page](view, sub); else if (page === 'tasks') await renderTasks(view, sub);
   else if (page === 'search') await renderSearch(view);

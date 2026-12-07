@@ -3,6 +3,7 @@
    and loan (wk 'l'). Rates, categories and goal live in settings key 'wallet'. Nothing leaves the device. */
 import { db, all, put, patch, getSetting, setSetting } from './db.js';
 import { uid } from './util.js';
+import { advise, accountBalance } from './advice.js';
 
 /* ---------- regions & categories ---------- */
 export const COL = { mv: '#9fb9c4', lk: '#F0A44B', rem: '#ADAEB5', save: '#9fd3b0' };
@@ -229,6 +230,14 @@ export function buildCsv() {
 }
 
 /* small summary for the Home dashboard and the Apps tile */
+/* ---------- assistant: advice and account balances ---------- */
+export function walletAdvice() {
+  const period = spendPeriod(), prev = Object.keys(S.salary).filter(m => m < period && isReceived(m)).sort().slice(-3).map(monthStats);
+  const cats = {}; DEF_CATS.mv.concat(catsOf('mv')).forEach(c => { cats[c.k] = c.name; });
+  const loans = loansList().filter(l => !l.closed).map(l => ({ id: l.id, name: loanName(l), c: l.c, rem: remOf(l), owe: !!(LOAN_KINDS[l.kind] && LOAN_KINDS[l.kind].owe), paid: l.paid || [] }));
+  return advise({ today: today(), period, received: isReceived(period), cur: monthStats(period), prev, loans, ratesUpdated: S.settings.updated || '', cats });
+}
+export const balanceOf = a => accountBalance(a, S.entries, S.adjs, salaryParts());
 export async function walletSummary() {
   if (!S.loaded) await loadWallet();
   const m = spendPeriod(), st = monthStats(m), lt = loanTotals();

@@ -417,3 +417,34 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 .app-t.add-f{border:1.5px dashed rgba(173,174,181,.35);background:transparent;box-shadow:none;text-align:left;color:var(--m-text)}
 .vrow,.trow,.fld,.pick{border-top-color:rgba(173,174,181,.14)}
 @media (max-height:700px){.cols.even > .note,.cols.even > .wallet{min-height:200px}}
+
+/* ---------- Phase 6: assistant (Brief card, nudges, Tell box) ---------- */
+.brief-card{display:block;border-radius:24px;padding:16px 18px 14px;background:var(--m-tile);border:var(--m-border);box-shadow:var(--m-shadow);text-decoration:none;color:var(--m-text)}
+.brief-card .bc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.brief-card .bc-h b{font-size:19px;font-weight:600;color:var(--m-head)}
+.bc-n{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(240,164,75,.18);color:var(--m-orange)}
+.brief-card ul{list-style:none;margin:0;padding:0}
+.brief-card li{display:flex;align-items:center;gap:10px;min-height:26px;font-size:14px;color:var(--m-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brief-card li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--m-ring)}
+.brief-card li.late{color:var(--m-red)} .brief-card li.late::before{background:var(--m-red)}
+.brief-card li.warn::before{background:var(--m-orange)} .brief-card li.ok::before{background:var(--m-green)}
+.bc-3{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:2px}
+.bc-3 small{font-size:11.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--m-eyebrow)}
+.bc-3 span{font-size:14.5px;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card h2 .cnt{margin-left:auto;font-size:12px;letter-spacing:0;color:var(--m-orange)}
+.card h2.warn,.warn{color:var(--m-orange)}
+.card h2.ok,b.ok{color:var(--m-green)}
+.nudge{padding:12px 0;border-top:1px solid rgba(255,255,255,.07)}
+.card h2 + .nudge{border-top:0}
+.nudge .nt b{display:block;font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.nudge .nt small{display:block;font-size:13.5px;color:var(--m-text-2);margin-top:2px}
+.nudge.late .nt small{color:var(--m-red)} .nudge.warn .nt small{color:var(--m-orange)}
+.nudge .na{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn.ghost{background:none;box-shadow:none;color:var(--m-text-2)}
+.sug{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid rgba(255,255,255,.07)}
+.sug > span{flex:1;min-width:0;font-size:15.5px;overflow-wrap:anywhere}
+.sug > span small{display:block;color:var(--m-text-2);font-size:13px}
+.muted + .sug{border-top:0}
+.tell-kind{margin-top:12px}
+.tell-kind button{font-size:13px}
+#capCats{margin-top:8px}
