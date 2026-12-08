@@ -14,8 +14,18 @@ Built the same way as garden-daybook: plain HTML/CSS/JS modules, no build step, 
 | 4 | Redesign: dashboard Home (Check list with BS watermark, Documents, Today, Coming up, Wallet), swipe-left Apps page with big tiles and backup, teal theme, **Wallet** (Finance Hub rebuilt offline: salary periods, Maldives / Sri Lanka / sent home, loans, savings, editable rates, CSV export/import) | **Done** |
 
 | 5 | Round 3: one plain **Check list** (old named lists merged in), **Documents** organiser (folders: CV, Certificates, Receipts, IDs & Visas, Other + your own; PIN-locked), Home = Check list + Today + Wallet, stronger contrast, faint silk/leaf background, embossed relief on the Check list tile, + inside each Tasks card | **Done** |
+| 6 | **Assistant**: Brief on Home (overdue, top 3, due today, waiting, documents, family dates, trip, wallet) with nudges (Done / Tomorrow / Chase / Later) at `#/brief`, Copy for Notion; **Tell box** (+ button) sends what you type or dictate to Tasks, Wallet, Check list or Notes; Wallet **Advice** card and light **Accounts** (type each balance from the bank app) | **Done** |
 
 Dropped on purpose: cargo tracking, roster/leave balance, assets and subscriptions, Finance Hub's online "Ask" tab.
+
+## Tell box words
+Tap **+**, type or use the keyboard mic. The chip shows where it goes; tap another kind to change it.
+| You say | Goes to |
+|---|---|
+| `spent 250 mvr lunch` · `paid $40 phone` · `sent 300 usd home` · `saved 20000 lkr` | Wallet (amount, currency, category) |
+| `buy rice 5kg x2, eggs, milk !` · `list: …` | Check list, one line per comma |
+| `note: …` · `idea: …` · `lesson: …` · `decided … because …` | Notes (decision keeps the reason) |
+| anything else, e.g. `call bank fri 7pm @call` | Tasks (dates, times, @call, @wait, !, #tag) |
 
 ## Publish (one time)
 GitHub repo → **Settings → Pages** → *Deploy from a branch* → branch, folder `/ (root)` → Save.
@@ -78,8 +88,10 @@ NODE_PATH=$(npm root -g) node tests/smoke.cjs     # Phase 1: Playwright offline 
 NODE_PATH=$(npm root -g) node tests/vault.cjs     # Phase 2: Vault (encryption, locks, recovery, restore)
 NODE_PATH=$(npm root -g) node tests/modules.cjs   # Phase 3: Lists, Travel, Family, Notes, Goals
 NODE_PATH=$(npm root -g) node tests/wallet.cjs    # Wallet: balances, loans, CSV round trip, backup
+node tests/assist.cjs                             # Phase 6 logic: brief, nudges, Tell routing, advice, accounts
+NODE_PATH=$(npm root -g) node tests/brief.cjs     # Phase 6: Brief, Tell box, accounts, advice (offline)
 ```
-**Updating the phone after a merge:** wait about a minute for GitHub Pages, open the app online, and tap **Reload** on the "New version ready" bar. Settings › Install shows the installed version (e.g. `hub-v6`). The offline cache downloads every file fresh for each new version and never mixes in older copies.
+**Updating the phone after a merge:** wait about a minute for GitHub Pages, open the app online, and tap **Reload** on the "New version ready" bar. Settings › Install shows the installed version (e.g. `hub-v7`). The offline cache downloads every file fresh for each new version and never mixes in older copies.
 
 Before every release:
 1. Bump `VERSION` in `sw.js` and list any new file in `FILES`.
