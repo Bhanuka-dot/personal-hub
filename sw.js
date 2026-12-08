@@ -1,5 +1,5 @@
 /* Offline cache for Personal Hub. Bump VERSION on every release and list every file in FILES. */
-const VERSION = 'hub-v6';
+const VERSION = 'hub-v7';
 const FILES = [
   './',
   './index.html',
@@ -39,7 +39,11 @@ const FILES = [
   './views/family.js',
   './views/notes.js',
   './views/wallet.js',
-  './js/wallet.js'
+  './js/wallet.js',
+  './js/assist.js',
+  './js/tell.js',
+  './js/advice.js',
+  './views/brief.js'
 ];
 
 /* Install: download every file fresh (skip the browser's HTTP cache), so a new version never holds old copies. */

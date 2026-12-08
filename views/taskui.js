@@ -1,6 +1,10 @@
 /* Shared task pieces: row, edit sheet, capture sheet, priority picker, end-of-day review. */
-import { esc, icon, dayLabel, timeLabel, today, addDays, $, $$ } from '../js/util.js';
-import { get, getSetting, setSetting, remove, patch } from '../js/db.js';
+import { esc, icon, dayLabel, timeLabel, today, addDays, uid, $, $$ } from '../js/util.js';
+import { get, put, getSetting, setSetting, remove, patch } from '../js/db.js';
+import { route, KINDS } from '../js/tell.js';
+import * as W from '../js/wallet.js';
+import { mainList, parseItem } from './lists.js';
+import { NTYPES } from './notes.js';
 import { addTask, updateTask, completeTask, undoComplete, snooze, setPriority, clearPriority, priorities, openTasks, buckets, LISTS, RECUR } from '../js/tasks.js';
 import { parseCapture } from '../js/capture.js';
 import { openSheet, closeSheet, toast, confirmBox, saveFile } from '../js/ui.js';
@@ -59,9 +63,9 @@ function previewChips(p) {
   p.tags.forEach(t => c.push('#' + t));
   return c.map(x => '<span class="chip">' + esc(x) + '</span>').join('');
 }
-export async function saveCapture(text) {
-  const p = parseCapture(text);
-  if (!p.title) return null;
+export async function saveCapture(text) { return saveParsed(parseCapture(text)); }
+async function saveParsed(p) {
+  if (!p || !p.title) return null;
   const t = await addTask({ title: p.title, list: p.list, due: p.due, time: p.time, tags: p.tags, recur: p.recur });
   let msg = 'Added' + (p.due ? ' · ' + dayLabel(p.due) : '');
   if (p.pri) {
@@ -73,14 +77,75 @@ export async function saveCapture(text) {
   toast(msg, 'Undo', async () => { await remove('tasks', t.id); bus.refresh(); });
   return t;
 }
+/* ---------- Tell box: one line → task, wallet entry, check list lines or a note ---------- */
+async function tellCtx() {
+  if (!W.S.loaded) await W.loadWallet();
+  return { cats: { mv: W.catsOf('mv'), lk: W.catsOf('lk') }, accounts: W.accountsOpen() };
+}
+const HINTS = {
+  task: '<code>tmrw 7pm</code> <code>fri</code> <code>@call</code> <code>@wait</code> <code>!</code> <code>every week</code>',
+  money: '<code>spent 250 mvr lunch</code> <code>paid $40 phone</code> <code>sent 300 usd home</code> <code>rent 45000 rs</code>',
+  list: '<code>buy rice x2, eggs, milk</code> · <code>!</code> marks important',
+  note: '<code>note:</code> <code>idea:</code> <code>lesson:</code> <code>decided … because …</code>'
+};
+export async function saveTell(r) {
+  if (r.kind === 'task') return saveParsed(r.task);
+  if (r.kind === 'money') {
+    const e = r.entry, region = e.t === 'send' ? 'lk' : e.t;
+    const entry = { t: e.t, a: e.a, c: e.c, r: e.t === 'lk' ? 1 : W.rateNow(e.c), k: e.k || (e.t === 'send' ? '' : 'other'), via: e.t === 'send' ? 'Bank' : null, n: e.n.slice(0, 140), d: today(), ts: Date.now(), pm: W.addPeriodFor(W.curMonth()) };
+    if (region === 'lk' && entry.k === 'family') entry.sub = e.sub || 'general';
+    const saved = await W.putEntry(entry);
+    bus.refresh();
+    toast(W.money(e.a, e.c) + ' · ' + (e.t === 'send' ? 'sent home' : W.catFor(region, entry.k).name), 'Undo', async () => { await W.deleteEntry(saved.id); bus.refresh(); });
+    return saved;
+  }
+  if (r.kind === 'list') {
+    const main = await mainList(), before = (main.items || []).slice();
+    const add = r.items.map(parseItem).filter(i => i.t).map(i => ({ id: uid(), t: i.t, qty: i.qty, pri: i.pri, done: false }));
+    await patch('lists', main.id, { items: before.concat(add) });
+    bus.refresh();
+    toast(add.length + (add.length === 1 ? ' line' : ' lines') + ' on the check list', 'Undo', async () => { await patch('lists', main.id, { items: before }); bus.refresh(); });
+    return main;
+  }
+  if (r.kind === 'note') {
+    const n = await put('notes', Object.assign({ tags: [] }, r.note));
+    bus.refresh();
+    toast(NTYPES[n.type] + ' saved', 'Undo', async () => { await remove('notes', n.id); bus.refresh(); });
+    return n;
+  }
+}
 export function captureSheet(prefill) {
-  openSheet('Quick capture', '<form id="capForm" autocomplete="off"><input class="field big" id="capIn" enterkeyhint="done" placeholder="Call home tmrw 7pm" value="' + esc(prefill || '') + '" autofocus aria-label="What do you need to remember?"><div class="chips" id="capPrev" aria-live="polite"></div>' +
-    '<p class="hint">Try: <code>tmrw</code> <code>fri</code> <code>12 dec</code> <code>7pm</code> <code>@call</code> <code>@wait</code> <code>!</code> <code>#tag</code> <code>every week</code></p>' +
-    '<div class="row2"><button class="btn" type="button" id="capMore">More detail</button><button class="btn primary" type="submit">Add</button></div></form>', sh => {
-    const inp = $('#capIn', sh), prev = $('#capPrev', sh);
-    const upd = () => { const p = parseCapture(inp.value); prev.innerHTML = p.title ? previewChips(p) : ''; };
-    inp.addEventListener('input', upd); upd();
-    $('#capForm', sh).onsubmit = async e => { e.preventDefault(); if (!parseCapture(inp.value).title) { inp.focus(); return; } const v = inp.value; closeSheet(); await saveCapture(v); };
+  openSheet('Tell me', '<form id="capForm" autocomplete="off"><input class="field big" id="capIn" enterkeyhint="done" placeholder="Type or tap the mic on your keyboard" value="' + esc(prefill || '') + '" autofocus aria-label="Task, money, list or note">' +
+    '<div class="seg tell-kind" id="capKind" role="group" aria-label="Where it goes">' + Object.keys(KINDS).map(k => '<button type="button" data-k="' + k + '" aria-pressed="false">' + KINDS[k] + '</button>').join('') + '</div>' +
+    '<div class="chips" id="capPrev" aria-live="polite"></div><div class="chips" id="capCats" hidden></div>' +
+    '<p class="hint" id="capHint"></p>' +
+    '<div class="row2"><button class="btn" type="button" id="capMore">More detail</button><button class="btn primary" type="submit" id="capGo">Add</button></div></form>', sh => {
+    const inp = $('#capIn', sh), prev = $('#capPrev', sh), cats = $('#capCats', sh);
+    let ctx = { cats: { mv: W.catsOf('mv'), lk: W.catsOf('lk') }, accounts: W.accountsOpen() }, ready = tellCtx().then(c => { ctx = c; upd(); });
+    let force = '', cat = '', cur = null;
+    const upd = () => {
+      cur = route(inp.value, ctx, force || undefined);
+      if (cur && cur.kind === 'money' && cat) cur.entry.k = cat;
+      const kind = cur ? cur.kind : (force || 'task');
+      $$('#capKind button', sh).forEach(b => b.setAttribute('aria-pressed', b.dataset.k === kind));
+      prev.innerHTML = cur ? (cur.kind === 'task' ? (cur.task.title ? previewChips(cur.task) : '') : cur.chips.map(x => '<span class="chip">' + esc(x) + '</span>').join('')) : '';
+      const needCat = cur && cur.kind === 'money' && cur.entry.t !== 'send';
+      cats.hidden = !needCat;
+      if (needCat) { const region = cur.entry.t; cats.innerHTML = W.catsOf(region).map(c => '<button type="button" class="chip tog" data-cat="' + esc(c.k) + '" aria-pressed="' + (cur.entry.k === c.k) + '">' + esc(c.name) + '</button>').join(''); }
+      $('#capHint', sh).innerHTML = 'Try: ' + HINTS[kind];
+      $('#capMore', sh).hidden = kind !== 'task';
+      $('#capGo', sh).textContent = cur ? 'Add to ' + (cur.kind === 'task' ? cur.label : KINDS[cur.kind]) : 'Add';
+    };
+    inp.addEventListener('input', () => { cat = ''; upd(); }); upd();
+    $('#capKind', sh).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; force = b.dataset.k === (cur && cur.kind) && !force ? '' : b.dataset.k; cat = ''; upd(); inp.focus(); };
+    cats.onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; upd(); };
+    $('#capForm', sh).onsubmit = async e => {
+      e.preventDefault();
+      await ready; upd();
+      if (!cur) { inp.focus(); return; }
+      if (cur.kind === 'money' && cur.entry.t !== 'send' && !cur.entry.k) { cats.hidden = false; toast('Pick a category'); return; }
+      const r = cur; closeSheet(); await saveTell(r);
+    };
     $('#capMore', sh).onclick = () => { const p = parseCapture(inp.value); closeSheet(); editSheet(null, p); };
   });
 }

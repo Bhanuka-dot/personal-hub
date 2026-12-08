@@ -3,10 +3,9 @@
 import { esc, icon, longDate, dayLabel, timeLabel, today, daysBetween, $, $$ } from '../js/util.js';
 import { all } from '../js/db.js';
 import { buckets } from '../js/tasks.js';
-import { taskRow, bindTaskActions } from './taskui.js';
-import { getCallHome, openWindow, lastCalled, markCalled } from '../js/callhome.js';
+import { getCallHome, openWindow, lastCalled } from '../js/callhome.js';
 import { buildBackup, backupName, markBackedUp, lastBackup } from '../js/backup.js';
-import { toast, openSheet, closeSheet, saveFile } from '../js/ui.js';
+import { toast, saveFile } from '../js/ui.js';
 import { bus } from '../js/bus.js';
 import { kindLabel, statusOf } from '../js/vault.js';
 import { nextTrip, countdown } from './travel.js';
@@ -14,6 +13,7 @@ import { upcomingDates } from './family.js';
 import { openCount, mainList } from './lists.js';
 import { walletSummary, money, rs } from '../js/wallet.js';
 import { quarterOf } from './notes.js';
+import { briefCard } from './brief.js';
 
 /* raised wave-and-leaf relief under the BS watermark (light top edge + dark bottom edge = emboss) */
 const RELIEF = '<path d="M-20 210 C 60 150, 140 250, 230 190 S 380 120, 440 170"/><path d="M-20 250 C 70 190, 160 290, 250 230 S 390 170, 440 215"/>' +
@@ -47,7 +47,7 @@ async function dashboard(b) {
     ? (w.received ? wl(money(w.usdBal, 'USD'), 'USD left · ' + w.name) + wl(money(w.mvrBal, 'MVR'), 'MVR left') : wl(w.name.replace(' salary', ''), 'salary not in yet')) + wl(rs(w.remLkr), 'sent home') + (w.loans ? wl(w.loans + ' loan' + (w.loans === 1 ? '' : 's'), 'open') : '')
     : wl('Set up', 'add your salary')) + '</a>';
 
-  return '<div class="dash">' + h + '<div class="cols even">' + note + walletH + '</div></div>';
+  return '<div class="dash">' + (await briefCard()) + h + '<div class="cols even">' + note + walletH + '</div></div>';
 }
 
 async function appsPage(b) {
@@ -95,15 +95,6 @@ export async function renderHome(root, page) {
     }, 120);
   }, { passive: true });
   root.__pagerGo = go;
-  $('#bell', root).onclick = () => alertsSheet(b, callNow ? ch.label + ' · window open until ' + timeLabel(win.to) : '');
+  $('#bell', root).onclick = () => { location.hash = '#/brief'; };
   $('#hBackup', root).onclick = async () => { try { if (await saveFile(backupName(), await buildBackup())) { await markBackedUp(); toast('Backup saved'); bus.refresh(); } } catch (e) { toast('Backup failed. Try again.'); } };
-}
-
-function alertsSheet(b, call) {
-  const items = b.overdue.concat(b.today);
-  openSheet('Alerts', (call ? '<div class="strip"><span class="sicon">' + icon('phone', 20) + '</span><div><b>' + esc(call) + '</b></div><button class="btn sm primary" type="button" id="cDone">Called</button></div>' : '') + (items.length ? '<p class="muted">Overdue and due today.</p>' + items.map(taskRow).join('') : '<p class="empty">No alerts. Nothing overdue.</p>') +
-    '<p class="hint">iPhone web apps cannot send notifications. For a real alert, open a task and tap <b>Add to Calendar</b>.</p>', sh => {
-    bindTaskActions(sh);
-    const c = sh.querySelector('#cDone'); if (c) c.onclick = async () => { await markCalled(); closeSheet(); toast('Logged'); bus.refresh(); };
-  });
 }
