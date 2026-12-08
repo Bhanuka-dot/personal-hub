@@ -96,6 +96,21 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   ok(/^## \d\d [A-Z][a-z]{2} \d{4}/.test(clip) && clip.indexOf('### Top 3') >= 0, 'Copy for Notion: dated markdown');
 
+  /* ---------- Wallet: light accounts + advice ---------- */
+  await go('#/wallet', '[data-presets]');
+  await page.click('[data-presets]'); await page.waitForSelector('[data-acct]');
+  ok((await page.locator('[data-acct]').count()) === 3, 'Accounts: presets add Cash, Maldives bank, Sri Lanka bank');
+  await page.locator('[data-acct]').nth(1).click(); await page.fill('#acBal', '1,200'); await page.click('#acSave'); await page.waitForTimeout(300);
+  const acc = await E('return (await d.all("money")).filter(r => r.wk === "a")');
+  const mb = acc.find(a => a.name === 'Maldives bank');
+  ok(mb && mb.bal === 1200 && mb.on === (await E('return u.today()')) && acc.length === 3, 'Accounts: balance typed and dated');
+  ok((await E('return (await d.all("money")).filter(r => r.wk === "e").length')) === 2, 'Accounts: no spending entry created');
+  ok((await page.innerText('.card:has-text("Accounts")')).indexOf('$1,200') >= 0, 'Accounts: card shows the balance');
+  const advN = await page.evaluate(async () => { const W = await import('./js/wallet.js'); await W.loadWallet(); return W.walletAdvice().length; });
+  await go('#/wallet', '.mnav').catch(e => console.log('ERR', errors.join(' / ')));
+  ok((await page.locator('.card.advice').count()) === (advN ? 1 : 0) && (await page.locator('.card.advice .adv').count()) === Math.min(3, advN), 'Advice card shows top ' + Math.min(3, advN) + ' of ' + advN);
+  await page.screenshot({ path: SHOTS + '/wallet-advice-accounts-375.png', fullPage: true });
+
   /* bell goes to the Brief */
   await go('#/home', '#bell'); await page.click('#bell'); await page.waitForSelector('#bShare');
   ok(true, 'bell opens the Brief');

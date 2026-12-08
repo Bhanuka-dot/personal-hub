@@ -9,6 +9,7 @@ import { kindLabel, statusOf } from '../js/vault.js';
 import { getCallHome, openWindow, lastCalled, markCalled } from '../js/callhome.js';
 import { buildBackup, backupName, markBackedUp, lastBackup } from '../js/backup.js';
 import * as W from '../js/wallet.js';
+import { daysSinceCheck } from '../js/advice.js';
 import { upcomingDates, dueContacts } from './family.js';
 import { nextTrip } from './travel.js';
 import { mainList, openCount } from './lists.js';
@@ -38,7 +39,7 @@ export async function gather() {
     dates: await upcomingDates(14), contacts: await dueContacts(), trip: tripD,
     listOpen: open.length, listTop: open.slice(0, 3).map(i => i.t),
     wallet: Object.assign({}, ws, { line: ws.received ? W.money(ws.usdBal, 'USD') + ' · ' + W.money(ws.mvrBal, 'MVR') + ' left' : 'Mark it received when it arrives' }),
-    advice, callHome: callNow ? ch.label : '', lastBackup: await lastBackup(), dismissed: await dismissed()
+    advice, acctDays: daysSinceCheck(W.accountsOpen(), today()), callHome: callNow ? ch.label : '', lastBackup: await lastBackup(), dismissed: await dismissed()
   };
 }
 

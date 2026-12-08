@@ -58,6 +58,7 @@ export function nudges(d, today) {
   });
   (d.notes || []).forEach(n => { if (n.type === 'decision' && n.review && n.review <= today && !n.outcome) add({ key: 'dec:' + n.id, tone: 'info', href: '#/notes/' + n.id, text: n.title, sub: 'Decision due for review.', acts: ['open'] }); });
   if (!d.lastBackup || daysBetween(d.lastBackup, today) > 7) add({ key: 'bk:' + today, tone: 'warn', href: '#/apps', text: 'Back up', sub: d.lastBackup ? 'Last backup ' + daysBetween(d.lastBackup, today) + ' days ago.' : 'No backup yet. Deleting the icon deletes everything.', acts: ['backup'] });
+  if (d.acctDays != null && d.acctDays > 30) add({ key: 'acct:' + today.slice(0, 7), tone: 'info', href: '#/wallet', text: 'Check your balances', sub: d.acctDays >= 999 ? 'No balance typed yet.' : 'Last checked ' + d.acctDays + ' days ago.', acts: ['open'] });
   (d.advice || []).filter(a => a.urgent).slice(0, 1).forEach(a => add({ key: 'adv:' + a.key + ':' + today.slice(0, 7), tone: a.tone || 'warn', href: '#/wallet', text: a.title, sub: a.text, acts: ['open'] }));
   const rank = { bad: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.tone] - rank[b.tone]);

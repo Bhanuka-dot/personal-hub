@@ -4,6 +4,7 @@ import { openSheet, closeSheet, toast, confirmBox, saveFile, pickFile } from '..
 import { bus } from '../js/bus.js';
 import { registerSource } from '../js/search.js';
 import * as W from '../js/wallet.js';
+import { changeOf } from '../js/advice.js';
 
 const V = { month: null, touched: false, hist: { type: 'all', q: '' } };
 const TABS = [['', 'Overview'], ['history', 'History'], ['loans', 'Loans']];
@@ -30,7 +31,7 @@ export async function renderWallet(root, sub) {
   const hq = $('#hQ', root);
   if (hq) { hq.oninput = () => { V.hist.q = hq.value; const pos = hq.selectionStart; bus.refresh().then(() => { const n = document.getElementById('hQ'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }); }; }
   root.onclick = async e => {
-    const b = e.target.closest('[data-edit],[data-htype],[data-received],[data-salary],[data-pay],[data-loan],[data-settle],[data-move],[data-keep],[data-addr],[data-goal]');
+    const b = e.target.closest('[data-edit],[data-htype],[data-received],[data-salary],[data-pay],[data-loan],[data-settle],[data-move],[data-keep],[data-addr],[data-goal],[data-acct],[data-acctnew],[data-presets]');
     if (!b) return;
     if (b.dataset.edit) { const en = W.S.entries.find(x => x.id === b.dataset.edit); if (en) openEntry(en); }
     else if (b.dataset.htype) { V.hist.type = b.dataset.htype; bus.refresh(); }
@@ -43,6 +44,9 @@ export async function renderWallet(root, sub) {
     else if (b.dataset.keep) { const keep = Object.assign({}, W.S.settings.keep || {}); b.dataset.keep.split(',').forEach(k => { keep[k] = 1; }); await W.putSettings({ keep }); bus.refresh(); }
     else if (b.dataset.addr) openExpense(b.dataset.addr === 'rem' ? null : b.dataset.addr, null, b.dataset.addr === 'rem');
     else if (b.hasAttribute('data-goal')) goalSheet();
+    else if (b.dataset.acct) accountSheet(W.S.accounts.find(a => a.id === b.dataset.acct));
+    else if (b.hasAttribute('data-acctnew')) accountSheet(null);
+    else if (b.hasAttribute('data-presets')) { for (const p of W.ACCOUNT_PRESETS) await W.putAccount({ name: p.name, c: p.c }); toast('3 accounts added. Tap one to type its balance.'); bus.refresh(); }
   };
 }
 
@@ -66,6 +70,9 @@ function overviewHtml(m) {
     '<p class="muted small" style="margin-top:10px">Together ≈ <b>' + W.usdR(st.leftUsd) + '</b> · ' + W.rs(st.leftLkr) + '</p>' +
     (base > 0 ? '<div class="flow"><i style="width:' + w(st.remUsd) + '%;background:' + W.COL.rem + '"></i><i style="width:' + w(st.mvEq) + '%;background:' + W.COL.mv + '"></i><i style="width:' + w(left) + '%;background:#e9eef0"></i></div><div class="legend"><span style="--d:' + W.COL.rem + '">Sent home ' + pct(st.remUsd) + '</span><span style="--d:' + W.COL.mv + '">Maldives ' + pct(st.mvEq) + '</span><span style="--d:#e9eef0">Left ' + pct(left) + '</span></div>'
       : '<p class="muted small">' + (rec.received ? 'Nothing spent from this salary yet.' : 'Mark ' + esc(M) + ' salary received to see where it goes.') + '</p>') + '</section>';
+  // advice
+  let adv = []; try { adv = W.walletAdvice().slice(0, 3); } catch (e) { console.error(e); }
+  if (adv.length) h += '<section class="card advice"><h2>Advice</h2>' + adv.map(a => '<div class="adv ' + (a.tone || 'info') + '"><b>' + esc(a.title) + '</b><small>' + esc(a.text) + '</small></div>').join('') + '</section>';
   // income
   h += '<section class="card"><h2>' + esc(M) + ' income<button class="more" type="button" data-salary>Edit</button></h2>' + (!rec.received
     ? '<p class="muted">' + esc(M) + ' salary isn’t in yet.' + (W.latestReceived(m) ? ' New spending is paid from ' + esc(W.salaryName(W.latestReceived(m))) + '.' : '') + '</p>' + (rec.saved ? '<div class="fld"><span class="fl">Expected</span><span class="fv">' + W.money(rec.base + rec.su, 'USD') + (rec.sm ? ' + ' + W.money(rec.sm, 'MVR') : '') + '</span></div>' : '') + '<button class="btn primary wide" type="button" data-received>Mark ' + esc(M) + ' salary received</button>'
@@ -91,9 +98,46 @@ function overviewHtml(m) {
   const saved = W.savedAllTime(), goal = +W.S.settings.goal || 0;
   h += '<section class="card"><h2>Savings<button class="more" type="button" data-goal>' + (goal ? 'Edit goal' : 'Set goal') + '</button></h2><p class="note-title" style="font-size:24px;color:' + W.COL.save + '">' + W.rs(saved) + '</p><p class="muted">' + (goal ? Math.round(Math.min(1, saved / goal) * 100) + '% of ' + W.rs(goal) + ' goal' : 'Saved so far. Sri Lanka entries in Savings add here.') + (st.lkSaved > 0 ? ' · +' + W.rs(st.lkSaved) + ' this salary' : '') + '</p>' +
     (goal ? '<span class="bar"><i style="width:' + Math.min(100, saved / goal * 100).toFixed(1) + '%;background:' + W.COL.save + '"></i></span>' : '') + '</section>';
+  h += accountsHtml();
   const lt = W.loanTotals();
   if (lt.owe > 0 || lt.owed > 0) h += '<a class="strip" href="#/wallet/loans"><span class="sicon">' + icon('repeat', 20) + '</span><div><b>Loans · ' + lt.open + ' open</b><small>You owe ' + W.rs(lt.owe) + (lt.owed ? ' · owed to you ' + W.rs(lt.owed) : '') + '</small></div>' + icon('chev', 18) + '</a>';
   return h;
+}
+
+/* ---------- accounts (light: type the balance now and then) ---------- */
+const ago = d => { if (!d) return 'not checked yet'; const n = Math.round((new Date(W.today()) - new Date(d)) / 864e5); return n <= 0 ? 'checked today' : 'checked ' + n + ' d ago'; };
+function accountsHtml() {
+  const list = W.accountsOpen();
+  if (!list.length) return '<section class="card"><h2>Accounts</h2><p class="muted">Where your money sits. Type each balance once a month from the bank app. Spending entries stay as they are.</p>' +
+    '<div class="row2"><button class="btn sm primary" type="button" data-presets>Add Cash · Maldives bank · Sri Lanka bank</button><button class="btn sm" type="button" data-acctnew>Other</button></div></section>';
+  const tot = W.totalOfAccounts();
+  return '<section class="card"><h2>Accounts<span class="count">≈ ' + W.usdR(tot.usd) + '</span><button class="more" type="button" data-acctnew>Add</button></h2>' +
+    list.map(a => { const ch = changeOf(a); return '<button class="fld acct" type="button" data-acct="' + esc(a.id) + '"><span class="fl"><b>' + esc(a.name) + '</b><br><small class="muted">' + esc(ago(a.on)) + '</small></span><span class="fv">' + (a.on ? '<b>' + W.money(+a.bal || 0, a.c) + '</b>' : '<span class="muted">Set balance</span>') + (ch ? '<br><small class="' + (ch < 0 ? 'late' : 'ok') + '">' + (ch > 0 ? '+' : '−') + W.money(Math.abs(ch), a.c) + '</small>' : '') + '</span></button>'; }).join('') +
+    '<p class="muted small">Together ≈ ' + W.rs(tot.lkr) + '</p></section>';
+}
+function accountSheet(a) {
+  const isNew = !a; a = a || { name: '', c: 'MVR' };
+  let c = a.c;
+  openSheet(isNew ? 'New account' : a.name, '<label class="lbl" for="acName">Name</label><input class="field" id="acName" autocomplete="off" placeholder="e.g. Cash, BML, Sampath" value="' + esc(a.name) + '">' +
+    '<div class="lbl">Currency</div><div class="seg" id="acCur" role="group" aria-label="Currency">' + ['MVR', 'USD', 'LKR'].map(k => '<button type="button" data-v="' + k + '" aria-pressed="' + (k === c) + '">' + k + '</button>').join('') + '</div>' +
+    '<label class="lbl" for="acBal">Balance now</label><div class="money-in"><span id="acSym">' + W.SYM[c] + '</span><input id="acBal" inputmode="decimal" autocomplete="off" placeholder="' + (a.on ? esc(trimNum(a.bal)) : '0') + '"></div>' +
+    '<p class="hint">' + (a.on ? 'Last: ' + W.money(+a.bal || 0, a.c) + ' · ' + esc(ago(a.on)) : 'Copy it from the bank app or count the cash.') + '</p>' +
+    ((a.hist || []).length ? '<div class="lbl">Earlier checks</div>' + a.hist.slice(0, 4).map(x => '<div class="fld"><span class="fl">' + esc(dayLabel(x.d)) + '</span><span class="fv">' + W.money(+x.bal || 0, a.c) + '</span></div>').join('') : '') +
+    '<div class="row2 stick">' + (isNew ? '<button class="btn" type="button" data-cancel>Cancel</button>' : '<button class="btn danger" type="button" id="acDel">Remove</button>') + '<button class="btn primary" type="button" id="acSave">Save</button></div>', sh => {
+    sh.addEventListener('click', async ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.closest('#acCur')) { c = b.dataset.v; $$('#acCur button', sh).forEach(x => x.setAttribute('aria-pressed', x.dataset.v === c)); $('#acSym', sh).textContent = W.SYM[c]; }
+      else if (b.hasAttribute('data-cancel')) closeSheet();
+      else if (b.id === 'acDel') { if (await confirmBox('Remove ' + a.name + '?', 'Only the account goes. Wallet entries stay.', 'Remove', true)) { await W.deleteAccount(a.id); closeSheet(); bus.refresh(); } }
+      else if (b.id === 'acSave') {
+        const name = $('#acName', sh).value.trim().slice(0, 40); if (!name) { $('#acName', sh).focus(); return; }
+        const raw = $('#acBal', sh).value.trim(), bal = W.parseAmt(raw);
+        let x = Object.assign({}, a, { name, c });
+        if (raw !== '' && isFinite(bal)) x = await W.setAccountBalance(x, bal); else x = await W.putAccount(x);
+        closeSheet(); bus.refresh(); toast(raw !== '' ? name + ' · ' + W.money(x.bal, c) : 'Saved');
+      }
+    });
+  });
 }
 
 function txRow(e) {

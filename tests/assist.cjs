@@ -168,13 +168,23 @@ const ms = k => Date.now() + k * 864e5;
     assert.ok(!a.some(x => x.key === 'loan:l3'), 'money owed to you is not a payoff');
     assert.ok(/45 days old/.test(a.find(x => x.key === 'rates').title));
   });
-  t('accounts: balance and set-balance adjustment', () => {
-    const acct = { id: 'a1', name: 'BML', c: 'USD', open: 1000, openDate: add(-30), salary: 'usd' };
-    const entries = [{ acct: 'a1', a: 100, d: add(-5) }, { acct: 'a1', a: 50, d: add(-40) }, { acct: 'a2', a: 999, d: T }, { acct: 'a1', a: 70, d: T, del: 1 }];
-    const adjs = [{ acct: 'a1', a: -20, d: add(-1) }], sal = [{ part: 'usd', a: 1200, d: add(-10) }, { part: 'mvr', a: 5000, d: add(-10) }];
-    const b = V.accountBalance(acct, entries, adjs, sal);
-    assert.strictEqual(b, 1000 - 100 - 20 + 1200);
-    assert.strictEqual(V.adjustmentFor(b, 2000), -80);
+  t('accounts: set balance keeps history, change, totals, stale check', () => {
+    let a = { id: 'a1', name: 'Maldives bank', c: 'USD' };
+    a = V.setBalance(a, 1000, add(-40));
+    assert.strictEqual(V.changeOf(a), null);
+    a = V.setBalance(a, 1250.5, T);
+    assert.deepStrictEqual([a.bal, a.on, a.hist.length, a.hist[0].bal], [1250.5, T, 1, 1000]);
+    assert.strictEqual(V.changeOf(a), 250.5);
+    for (let i = 0; i < 20; i++) a = V.setBalance(a, i, T);
+    assert.strictEqual(a.hist.length, 12);
+    const tot = V.accountsTotal([{ c: 'USD', bal: 100 }, { c: 'MVR', bal: 1542 }, { c: 'LKR', bal: 5000 }, { c: 'LKR', bal: 9e9, archived: true }], { USD: 300, MVR: 19.5, LKR: 1 });
+    assert.deepStrictEqual(tot, { lkr: 30000 + 30069 + 5000, usd: Math.round(65069 / 300) });
+    assert.strictEqual(V.daysSinceCheck([], T), null);
+    assert.strictEqual(V.daysSinceCheck([{ on: add(-45) }, { on: add(-3) }], T), 3);
+    assert.strictEqual(V.daysSinceCheck([{ c: 'MVR' }], T), 999);
+    const nn = A.nudges({ tasks: [], acctDays: 45, lastBackup: T, checkins: [{ id: T }] }, T);
+    assert.ok(nn.some(x => /^acct:/.test(x.key) && /45 days/.test(x.sub)));
+    assert.ok(!A.nudges({ tasks: [], acctDays: 5, lastBackup: T }, T).some(x => /^acct:/.test(x.key)));
   });
 
   console.log(fail ? fail + ' FAILED' : 'ALL PASSED · ' + n + ' tests');

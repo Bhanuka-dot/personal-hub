@@ -73,19 +73,25 @@ export function advise(x) {
   return out.sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || rank[a.tone] - rank[b.tone]);
 }
 
-/* ---------- accounts: where the money sits ---------- */
-/* account {id, name, c, open, openDate, salary:'usd'|'mvr'|''}
-   entries (wallet spending / sending, wk 'e') with acct → money out
-   adjs (wk 'x', {acct, a, d}) → corrections from "Set balance", + or −
-   salaryIn [{a, d, part:'usd'|'mvr'}] → received salary parts, counted for the account that takes that part */
-export function accountBalance(acct, entries, adjs, salaryIn) {
-  const from = acct.openDate || '';
-  const inRange = d => !from || (d || '') >= from;
-  let bal = +acct.open || 0;
-  (entries || []).forEach(e => { if (!e.del && e.acct === acct.id && inRange(e.d)) bal -= +e.a || 0; });
-  (adjs || []).forEach(x => { if (!x.del && x.acct === acct.id && inRange(x.d)) bal += +x.a || 0; });
-  if (acct.salary) (salaryIn || []).forEach(s => { if (s.part === acct.salary && inRange(s.d)) bal += +s.a || 0; });
-  return Math.round(bal * 100) / 100;
+/* ---------- accounts: where the money sits (light: you type the balance, no tagging) ---------- */
+/* account {id, name, c:'MVR'|'USD'|'LKR', bal, on:'YYYY-MM-DD', hist:[{d, bal}] newest first, last 12} */
+export function setBalance(acct, bal, d) {
+  const hist = (acct.hist || []).slice();
+  if (acct.on) hist.unshift({ d: acct.on, bal: +acct.bal || 0 });
+  return Object.assign({}, acct, { bal: Math.round(+bal * 100) / 100, on: d, hist: hist.slice(0, 12) });
 }
-/* "Set balance" → the adjustment that makes the app match the bank */
-export const adjustmentFor = (current, real) => Math.round((real - current) * 100) / 100;
+/* change since the check before; null when there is none */
+export const changeOf = acct => acct.hist && acct.hist.length ? Math.round(((+acct.bal || 0) - (+acct.hist[0].bal || 0)) * 100) / 100 : null;
+/* rates = LKR for 1 unit {MVR, USD, LKR:1}; returns {lkr, usd} */
+export function accountsTotal(accts, rates) {
+  let lkr = 0;
+  (accts || []).forEach(a => { if (!a.del && !a.archived) lkr += (+a.bal || 0) * (+rates[a.c] || 0); });
+  return { lkr: Math.round(lkr), usd: rates.USD ? Math.round(lkr / rates.USD) : 0 };
+}
+/* days since the most recent check of any open account; null when no accounts */
+export function daysSinceCheck(accts, today) {
+  const on = (accts || []).filter(a => !a.del && !a.archived).map(a => a.on || '').sort();
+  if (!on.length) return null;
+  const last = on[on.length - 1];
+  return last ? Math.round((pd(today) - pd(last)) / 864e5) : 999;
+}

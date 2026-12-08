@@ -3,7 +3,7 @@
    and loan (wk 'l'). Rates, categories and goal live in settings key 'wallet'. Nothing leaves the device. */
 import { db, all, put, patch, getSetting, setSetting } from './db.js';
 import { uid } from './util.js';
-import { advise, accountBalance } from './advice.js';
+import { advise, setBalance, accountsTotal } from './advice.js';
 
 /* ---------- regions & categories ---------- */
 export const COL = { mv: '#9fb9c4', lk: '#F0A44B', rem: '#ADAEB5', save: '#9fd3b0' };
@@ -55,12 +55,11 @@ const isMonth = v => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
 /* ---------- state ---------- */
 export const DEFAULT_SETTINGS = { usd: 330, mvr: 21.5, um: 15.42, goal: 0, updated: '' };
 const DEFAULT_BASE = 0;
-export const S = { entries: [], loans: {}, salary: {}, accounts: [], adjs: [], settings: Object.assign({}, DEFAULT_SETTINGS), loaded: false };
+export const S = { entries: [], loans: {}, salary: {}, accounts: [], settings: Object.assign({}, DEFAULT_SETTINGS), loaded: false };
 export async function loadWallet() {
   const rows = await all('money');
   S.entries = rows.filter(r => r.wk === 'e');
   S.accounts = rows.filter(r => r.wk === 'a').sort((a, b) => (a.cr || 0) - (b.cr || 0));
-  S.adjs = rows.filter(r => r.wk === 'x');
   S.loans = {}; rows.filter(r => r.wk === 'l').forEach(r => { S.loans[r.id] = r; });
   S.salary = {}; rows.filter(r => r.wk === 's').forEach(r => { S.salary[r.month] = r; });
   S.settings = Object.assign({}, DEFAULT_SETTINGS, await getSetting('wallet', {}));
@@ -185,19 +184,13 @@ export async function restoreEntry(e) { await patch('money', e.id, { del: 0 }); 
 export async function putSalary(m, val) { const saved = await put('money', Object.assign({}, S.salary[m] || {}, val, { id: 'sal-' + m, wk: 's', month: m })); S.salary[m] = saved; return saved; }
 export async function putLoan(l) { const rec = Object.assign({}, l, { wk: 'l' }); if (!rec.id) rec.id = uid(); const saved = await put('money', rec); S.loans[saved.id] = saved; return saved; }
 export async function deleteLoan(id) { await patch('money', id, { del: 1 }); delete S.loans[id]; }
-/* accounts (wk 'a'): where money sits. Balance corrections (wk 'x') never count as spending. */
-export const ACCOUNT_PRESETS = [{ name: 'Cash', c: 'MVR', salary: 'mvr' }, { name: 'Maldives bank', c: 'USD', salary: 'usd' }, { name: 'Sri Lanka bank', c: 'LKR', salary: '' }];
+/* accounts (wk 'a'): where money sits. You type the balance now and then; entries are never tagged. */
+export const ACCOUNT_PRESETS = [{ name: 'Cash', c: 'MVR' }, { name: 'Maldives bank', c: 'USD' }, { name: 'Sri Lanka bank', c: 'LKR' }];
 export const accountsOpen = () => S.accounts.filter(a => !a.archived);
 export async function putAccount(a) { const saved = await put('money', Object.assign({}, a, { wk: 'a' })); const i = S.accounts.findIndex(x => x.id === saved.id); if (i >= 0) S.accounts[i] = saved; else S.accounts.push(saved); return saved; }
 export async function deleteAccount(id) { await patch('money', id, { del: 1 }); S.accounts = S.accounts.filter(a => a.id !== id); }
-export async function putAdj(acct, a, d) { const saved = await put('money', { wk: 'x', acct, a: r2(a), d: d || today() }); S.adjs.push(saved); return saved; }
-export async function deleteAdj(id) { await patch('money', id, { del: 1 }); S.adjs = S.adjs.filter(x => x.id !== id); }
-/* received salary parts with the date they count from (the 1st of the salary month) */
-export function salaryParts() {
-  const out = [];
-  Object.keys(S.salary).forEach(m => { if (!isReceived(m)) return; const r = salaryRec(m), d = m + '-01'; if (r.base + r.su) out.push({ part: 'usd', a: r.base + r.su, d }); if (r.sm) out.push({ part: 'mvr', a: r.sm, d }); });
-  return out;
-}
+export async function setAccountBalance(acct, bal) { return putAccount(setBalance(acct, bal, today())); }
+export const totalOfAccounts = () => accountsTotal(accountsOpen(), { MVR: rateNow('MVR'), USD: rateNow('USD'), LKR: 1 });
 export async function putSettings(o) { S.settings = Object.assign({}, S.settings, o); await setSetting('wallet', S.settings); }
 
 /* keep one payment per linked expense on the loan; amount 0 removes it */
@@ -237,7 +230,6 @@ export function walletAdvice() {
   const loans = loansList().filter(l => !l.closed).map(l => ({ id: l.id, name: loanName(l), c: l.c, rem: remOf(l), owe: !!(LOAN_KINDS[l.kind] && LOAN_KINDS[l.kind].owe), paid: l.paid || [] }));
   return advise({ today: today(), period, received: isReceived(period), cur: monthStats(period), prev, loans, ratesUpdated: S.settings.updated || '', cats });
 }
-export const balanceOf = a => accountBalance(a, S.entries, S.adjs, salaryParts());
 export async function walletSummary() {
   if (!S.loaded) await loadWallet();
   const m = spendPeriod(), st = monthStats(m), lt = loanTotals();

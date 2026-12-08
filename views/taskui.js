@@ -94,7 +94,6 @@ export async function saveTell(r) {
     const e = r.entry, region = e.t === 'send' ? 'lk' : e.t;
     const entry = { t: e.t, a: e.a, c: e.c, r: e.t === 'lk' ? 1 : W.rateNow(e.c), k: e.k || (e.t === 'send' ? '' : 'other'), via: e.t === 'send' ? 'Bank' : null, n: e.n.slice(0, 140), d: today(), ts: Date.now(), pm: W.addPeriodFor(W.curMonth()) };
     if (region === 'lk' && entry.k === 'family') entry.sub = e.sub || 'general';
-    if (e.acct) entry.acct = e.acct;
     const saved = await W.putEntry(entry);
     bus.refresh();
     toast(W.money(e.a, e.c) + ' · ' + (e.t === 'send' ? 'sent home' : W.catFor(region, entry.k).name), 'Undo', async () => { await W.deleteEntry(saved.id); bus.refresh(); });
